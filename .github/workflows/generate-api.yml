@@ -83,10 +83,7 @@ jobs:
               -updatePages "$GITHUB_WORKSPACE/site" -version "$current" -full
           done
           generated_version="$(tr -d '\r\n' < site/version.txt)"
-          if [[ "$generated_version" != "$ROBLOX_VERSION" ]]; then
-            echo "Expected $ROBLOX_VERSION, but the CLI generated $generated_version." >&2
-            exit 1
-          fi
+          python site/scripts/version_check.py --check-generated "$ROBLOX_VERSION" "$generated_version"
 
       - if: steps.version.outputs.changed == 'true'
         id: commit
@@ -94,7 +91,6 @@ jobs:
         working-directory: site
         shell: bash
         env:
-          ROBLOX_VERSION: ${{ steps.version.outputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -104,7 +100,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "API pages are already current."
           else
-            git commit -m "$ROBLOX_VERSION"
+            git commit -m "$(tr -d '\r\n' < version.txt)"
             git push origin "HEAD:$DEFAULT_BRANCH"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
