@@ -19,6 +19,15 @@ UNIVERSE_ID = 10772183580
 PLACE_ID = 70880851267260
 PLACE_VERSION = 5
 
+def is_current_or_newer(generated: str, expected: str) -> bool:
+    if not VERSION_PATTERN.fullmatch(generated) or not VERSION_PATTERN.fullmatch(expected):
+        return False
+
+    generated_parts = generated.split(".")
+    expected_parts = expected.split(".")
+    
+    return generated_parts[:3] == expected_parts[:3] and int(generated_parts[3]) >= int(expected_parts[3])
+
 def read_json(url: str, headers: dict[str, str] | None = None, data: bytes | None = None) -> dict:
     request = Request(url, data=data, headers=headers or {}, method="POST" if data else "GET")
 
@@ -102,6 +111,19 @@ def wait_for_task(task_path: str, api_key: str, generator_name: str) -> str:
     )
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-generated", nargs = 2, metavar = ("EXPECTED", "GENERATED"))
+    args = parser.parse_args()
+
+    if args.check_generated:
+        expected, generated = args.check_generated
+        if not is_current_or_newer(generated, expected):
+            print(f"Expected {expected} or newer in the same release, but the CLI generated {generated}.", file = sys.stderr)
+            return 1
+        if generated != expected:
+            print(f"Expected {expected}; accepting newer generated version {generated}.")
+        return 0
+
     api_key = os.environ.get("RBX_API_KEY")
 
     if not api_key:
@@ -109,6 +131,7 @@ def main() -> int:
 
     print("Submitting Roblox version check (HTTP timeout: 30s)...", flush=True)
     task_path = create_task("return version()", api_key)
+    
     print(f"Task submitted; polling for up to {TASK_TIMEOUT_SECONDS} seconds...", flush=True)
     version = wait_for_task(task_path, api_key, "Version check")
 
@@ -116,7 +139,7 @@ def main() -> int:
         raise RuntimeError(f"Luau version() returned an invalid version: {version!r}")
 
     current = VERSION_FILE.read_text(encoding="utf-8-sig").strip() if VERSION_FILE.exists() else ""
-    changed = version != current
+    changed = not is_current_or_newer(current, version)
 
     print(f"Generated version: {current or '<missing>'}")
     print(f"Current version: {version}")
