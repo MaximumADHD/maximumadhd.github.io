@@ -1,0 +1,112 @@
+# MaximumADHD's Roblox API Archive
+
+A website for browsing the history of Roblox's engine API, live at
+**[maximumadhd.github.io](https://maximumadhd.github.io/)**.
+
+- **See what changed in every build.** Each Roblox Studio build is listed by year.
+  Open one to see everything added, removed, or changed since the build before it.
+- **Browse a full API dump.** Every build links to its complete API: classes,
+  members, enums, tags, security levels, and more.
+- **Hover for docs.** Classes, members, enums, and function arguments show their
+  summary from Roblox's creator docs, with a link to the full page.
+
+Everything runs in the browser. New Roblox builds show up on their own, without
+the site needing to be rebuilt or redeployed.
+
+## Where the data comes from
+
+| Data | Source |
+| --- | --- |
+| Builds from 2007 to 2011 | Local archive in [`public/archives`](public/archives) |
+| Archived builds | [RobloxAPI/build-archive](https://github.com/RobloxAPI/build-archive) |
+| Newer builds | [Roblox-Client-Tracker's `version-history.json`](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/roblox/version-history.json) |
+| API dumps for newer builds | Roblox's CDN (`setup.rbxcdn.com/{GUID}-Full-API-Dump.json`) |
+| Upload dates for newer builds | Roblox's [`DeployHistory.txt`](https://setup.rbxcdn.com/DeployHistory.txt) |
+| Class security and simulation access | v2 API dumps (`API-Dump-2.json`), when available |
+| Docs summaries | [Roblox-Client-Tracker's docs export](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/roblox/api-docs/mini/en-us.json) |
+
+The build archive is no longer kept up to date, so builds it's missing come
+from the version history and the CDN instead. If a build's upload date can't be
+found, it's shown as unavailable.
+
+## Running it locally
+
+You'll need [Node.js](https://nodejs.org/) 22.18 or later.
+
+```sh
+npm ci        # install dependencies
+npm run dev   # start a dev server at http://127.0.0.1:5173
+```
+
+Other commands:
+
+```sh
+npm test       # run the tests
+npm run build  # make a production build in dist/
+```
+
+In VS Code, press **Ctrl+Shift+B** and pick **Website: test locally**. That runs
+the tests and a production build, then starts the dev server. The **Website:
+tests**, **Website: build**, and **Website: dev server** tasks are also
+available from **Tasks: Run Task**.
+
+## Deploying
+
+Every push to `master` runs [`pages.yml`](.github/workflows/pages.yml). It runs
+the tests, builds the site, and deploys `dist/` to GitHub Pages. You can also
+run it by hand from the **Actions** tab.
+
+The repository's Pages settings need **Source** set to **GitHub Actions**.
+
+Anything in [`public/`](public) is copied into the site as-is. That includes the
+local archive, `.well-known`, and redirect pages that send the old
+`Roblox-API-Dump.html`, `Roblox-API-History.html`, and `archive/*.html` URLs to
+the new site.
+
+## Project layout
+
+| Path | What's there |
+| --- | --- |
+| `src/Components/` | The React UI: build list, diffs, dump view, and tooltips |
+| `src/buildArchives.ts` | Gathers builds from every source and pairs each with its predecessor |
+| `src/archiveJobs.ts` | Downloads dumps and hands them to the workers |
+| `src/apiDumpV1.ts` | Parses v1 API dumps |
+| `src/apiDumpV2.ts` | Adds the extra data from v2 API dumps |
+| `src/differ.ts` | Compares two parsed dumps |
+| `src/format.ts` | Turns API descriptors into text |
+| `src/creatorDocs.ts` | Looks up docs summaries |
+| `src/Workers/` | Web Workers that parse and compare dumps off the main thread |
+| `src/Tests/` | Tests |
+| `public/archives/` | The local build archive |
+
+## Adding a local archive group
+
+[`public/archives/groups.json`](public/archives/groups.json) lists the local
+archive groups. Each group is a folder next to it:
+
+```text
+public/archives/
+├── groups.json             ["retro"]
+└── retro/
+    ├── metadata.json       { "Files": […], "Builds": [{ "GUID", "Date", "Version" }, …] }
+    └── builds/
+        └── {GUID}/
+            └── API-Dump.json
+```
+
+A local group's builds are only compared with each other, because their dumps
+can be made differently from the remote archive's.
+
+## How builds are compared
+
+The comparison is a port of the differ in
+[Roblox-API-Dump-Tool](https://github.com/MaximumADHD/Roblox-API-Dump-Tool), so
+its results match the desktop tool's.
+
+- Two builds are only compared when both have the same kind of dump. A full
+  dump includes non-public APIs, so comparing it with a public-only dump would
+  report them as removed. When one side only has a full dump, the other side is
+  loaded as a full dump too.
+- Class security and simulation access only come from v2 dumps. They're only
+  compared when both builds have one, so older builds don't show false changes.
+- Each build's diff is computed in your browser when you open it.
