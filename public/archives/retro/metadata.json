@@ -1,0 +1,228 @@
+{
+    "Files": [
+        "API-Dump.json",
+        "ReflectionMetadata.xml"
+    ],
+    "Builds": [
+        {
+            "GUID": "version-0aaa070326033680",
+            "Date": "2007-03-26T16:14:41Z",
+            "Version": "0.3.368.0"
+        },
+        {
+            "GUID": "version-0aaa070819034880",
+            "Date": "2007-08-19T01:37:13Z",
+            "Version": "0.3.488.0"
+        },
+        {
+            "GUID": "version-0aaa070831035120",
+            "Date": "2007-08-31T17:19:10Z",
+            "Version": "0.3.512.0"
+        },
+        {
+            "GUID": "version-0aaa071220036760",
+            "Date": "2007-12-20T18:04:47Z",
+            "Version": "0.3.676.0"
+        },
+        {
+            "GUID": "version-0aaa080401037390",
+            "Date": "2008-04-01T16:18:40Z",
+            "Version": "0.3.739.0"
+        },
+        {
+            "GUID": "version-0aaa080424037640",
+            "Date": "2008-04-24T16:32:24Z",
+            "Version": "0.3.764.0"
+        },
+        {
+            "GUID": "version-0aaa080514037830",
+            "Date": "2008-05-14T17:31:07Z",
+            "Version": "0.3.783.0"
+        },
+        {
+            "GUID": "version-0aaa080620038090",
+            "Date": "2008-06-20T05:55:41Z",
+            "Version": "0.3.809.0"
+        },
+        {
+            "GUID": "version-0aaa080807040029",
+            "Date": "2008-08-07T22:03:42Z",
+            "Version": "0.4.2.9"
+        },
+        {
+            "GUID": "version-b0345f8b337c4f93",
+            "Date": "2008-08-19T16:07:31Z",
+            "Version": "0.4.3.10"
+        },
+        {
+            "GUID": "version-6caccbd16d6e4206",
+            "Date": "2008-09-09T15:57:42Z",
+            "Version": "0.4.4.6"
+        },
+        {
+            "GUID": "version-05e5113378c344b1",
+            "Date": "2008-11-26T19:19:08Z",
+            "Version": "0.5.34.1"
+        },
+        {
+            "GUID": "version-e23a215c1d294fea",
+            "Date": "2008-12-17T18:48:54Z",
+            "Version": "0.7.6.0"
+        },
+        {
+            "GUID": "version-19dbb1518b1347fe",
+            "Date": "2009-03-04T00:13:29Z",
+            "Version": "0.10.11.0"
+        },
+        {
+            "GUID": "version-3057431005c94519",
+            "Date": "2009-04-09T05:38:58Z",
+            "Version": "0.11.20.0"
+        },
+        {
+            "GUID": "version-30cbc63edcf94478",
+            "Date": "2009-03-18T18:40:44Z",
+            "Version": "0.11.8.1"
+        },
+        {
+            "GUID": "version-b7d710b83ef74c14",
+            "Date": "2009-05-05T15:29:15Z",
+            "Version": "0.13.17.0"
+        },
+        {
+            "GUID": "version-0d6774cb80b24476",
+            "Date": "2009-05-18T23:45:35Z",
+            "Version": "0.13.27.0"
+        },
+        {
+            "GUID": "version-22522b40eade46a7",
+            "Date": "2009-06-03T03:18:21Z",
+            "Version": "0.15.7.0"
+        },
+        {
+            "GUID": "version-c7acb996eb9344da",
+            "Date": "2009-06-16T20:55:20Z",
+            "Version": "0.16.11.0"
+        },
+        {
+            "GUID": "version-4e9eaf9d0e1443a3",
+            "Date": "2009-07-14T22:29:14Z",
+            "Version": "0.17.15.0"
+        },
+        {
+            "GUID": "version-2f6ea3011fda4149",
+            "Date": "2009-08-05T04:02:32Z",
+            "Version": "0.18.12.0"
+        },
+        {
+            "GUID": "version-8774083982f848cb",
+            "Date": "2009-10-16T18:02:57Z",
+            "Version": "0.20.10.2"
+        },
+        {
+            "GUID": "version-2fc5b1635d9dc62f",
+            "Date": "2009-11-11T06:08:33Z",
+            "Version": "0.20.12.1"
+        },
+        {
+            "GUID": "version-a638e87090524aa7",
+            "Date": "2009-09-24T22:29:08Z",
+            "Version": "0.20.3.4"
+        },
+        {
+            "GUID": "version-21de5288ed0a4815",
+            "Date": "2010-01-28T00:54:39Z",
+            "Version": "0.21.1.28"
+        },
+        {
+            "GUID": "version-38688219c12c4bc8",
+            "Date": "2010-06-18T19:14:55Z",
+            "Version": "0.22.11.9"
+        },
+        {
+            "GUID": "version-b4ca7bb3e4a4467c",
+            "Date": "2010-08-13T19:34:09Z",
+            "Version": "0.22.13.13"
+        },
+        {
+            "GUID": "version-ff6321df121e4477",
+            "Date": "2010-03-17T21:32:48Z",
+            "Version": "0.22.3.1"
+        },
+        {
+            "GUID": "version-bcd6674c9f4642e1",
+            "Date": "2010-04-24T00:20:20Z",
+            "Version": "0.22.5.2"
+        },
+        {
+            "GUID": "version-b5dc796702a14251",
+            "Date": "2010-05-19T20:10:38Z",
+            "Version": "0.22.8.3"
+        },
+        {
+            "GUID": "version-2b9ab8aa16a646c4",
+            "Date": "2010-09-27T18:38:08Z",
+            "Version": "0.24.0.13"
+        },
+        {
+            "GUID": "version-9c483aa7f90f4781",
+            "Date": "2010-11-08T16:14:05Z",
+            "Version": "0.28.1.0"
+        },
+        {
+            "GUID": "version-ddd9de6fd55e4df2",
+            "Date": "2010-12-02T20:01:47Z",
+            "Version": "0.29.0.1"
+        },
+        {
+            "GUID": "version-da873c9dc6d247fd",
+            "Date": "2010-12-17T07:07:01Z",
+            "Version": "0.30.0.4"
+        },
+        {
+            "GUID": "version-2de7d827839d40a3",
+            "Date": "2011-02-24T05:50:16Z",
+            "Version": "0.34.0.22"
+        },
+        {
+            "GUID": "version-a3104dade3dc467f",
+            "Date": "2011-03-28T04:36:41Z",
+            "Version": "0.36.1.27"
+        },
+        {
+            "GUID": "version-ffdcbe616f2f4697",
+            "Date": "2011-04-07T22:08:31Z",
+            "Version": "0.37.0.14"
+        },
+        {
+            "GUID": "version-20c577f966e441d9",
+            "Date": "2011-04-20T23:46:55Z",
+            "Version": "0.38.0.169"
+        },
+        {
+            "GUID": "version-5fb0645efa584e24",
+            "Date": "2011-05-19T22:58:36Z",
+            "Version": "0.40.0.20"
+        },
+        {
+            "GUID": "version-5ce51d8367464075",
+            "Date": "2011-06-24T22:15:29Z",
+            "Version": "0.42.0.238"
+        },
+        {
+            "GUID": "version-b0b74ccbad4f4893",
+            "Date": "2011-08-23T04:31:26Z",
+            "Version": "0.44.1.66"
+        },
+        {
+            "GUID": "version-52e28e01b88d4aec",
+            "Date": "2011-08-31T18:33:16Z",
+            "Version": "0.45.0.316"
+        },
+        {
+            "GUID": "version-87de5333d4254860",
+            "Date": "2011-10-22T07:37:05Z",
+            "Version": "0.47.0.380"
+        }
+    ]
+}

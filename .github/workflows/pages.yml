@@ -5,12 +5,6 @@ on:
     branches:
       - master
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        description: Commit to build and deploy
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -28,7 +22,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
 
       - uses: actions/configure-pages@v5
@@ -37,27 +30,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/package-lock.json
 
-      - name: Build API diff frontend
-        working-directory: app
+      - name: Test and build
         run: |
           npm ci
           npm test
           npm run build
 
-      - name: Build site with Jekyll
-        uses: actions/jekyll-build-pages@v1
-        with:
-          source: ./
-          destination: ./_site
-
-      - name: Add API diff frontend to site
-        run: cp -R app/dist/. _site/
-
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./_site
+          path: ./dist
 
   deploy:
     needs: build

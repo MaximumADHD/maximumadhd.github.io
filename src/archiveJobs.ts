@@ -1,0 +1,91 @@
+import { DUMP_FILE, FULL_DUMP_FILE, V2_DUMP_FILE, fetchBuildDump, fetchBuildDumpV2 } from './buildArchives';
+import type { BuildRecord } from './buildArchives';
+import type { Database } from './apiDumpV1';
+import type { Diff } from './differ';
+import type { CompareResponse, DumpResponse } from './worker';
+
+interface FetchedDump {
+    file: File;
+    full: boolean;
+}
+
+// Live builds only have full dumps, so they request full dumps from the archive builds they're compared with.
+async function fetchDump(build: BuildRecord, preferFull: boolean = build.Source === 'live'): Promise<FetchedDump> {
+    const { response, full } = await fetchBuildDump(build, preferFull);
+    const name = full ? FULL_DUMP_FILE : DUMP_FILE;
+
+    if (!response.ok)
+        throw new Error(`Could not download ${name} for ${build.GUID} (HTTP ${response.status}).`);
+
+    return { file: new File([await response.blob()], `${build.GUID}-${name}`), full };
+}
+
+async function fetchDumpV2(build: BuildRecord): Promise<File | null> {
+    const response = await fetchBuildDumpV2(build);
+    return response && new File([await response.blob()], `${build.GUID}-${V2_DUMP_FILE}`);
+}
+
+function runWorker<Response>(worker: Worker, message: unknown): Promise<Response> {
+    return new Promise<Response>((resolve, reject) => {
+        worker.onmessage = (event: MessageEvent<Response>) => resolve(event.data);
+        worker.onerror = (event) => reject(new Error(event.message || 'The worker failed.'));
+        worker.onmessageerror = () => reject(new Error('The worker result could not be read.'));
+        worker.postMessage(message);
+    }).finally(() => worker.terminate());
+}
+
+export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord): Promise<Diff[]> {
+    const preferFull = oldBuild.Source === 'live' || newBuild.Source === 'live';
+
+    let [oldDump, newDump, oldV2File, newV2File] = await Promise.all([
+        fetchDump(oldBuild, preferFull),
+        fetchDump(newBuild, preferFull),
+        fetchDumpV2(oldBuild),
+        fetchDumpV2(newBuild),
+    ]);
+
+    // A full dump compared against a partial one reports omitted non-public APIs as removals.
+    if (oldDump.full !== newDump.full && !preferFull) {
+        [oldDump, newDump] = await Promise.all([
+            oldDump.full ? oldDump : fetchDump(oldBuild, true),
+            newDump.full ? newDump : fetchDump(newBuild, true),
+        ]);
+    }
+
+    const oldFile = oldDump.file;
+    const newFile = newDump.file;
+
+    const response = await runWorker<CompareResponse>(
+        new Worker(new URL('./Workers/compare.worker.ts', import.meta.url), { type: 'module' }),
+        { oldFile, newFile, oldV2File, newV2File },
+    );
+
+    if (!response.ok)
+        throw new Error(response.error);
+
+    return response.diffs;
+}
+
+export async function parseBuild(build: BuildRecord): Promise<Database> {
+    const [{ file }, v2File] = await Promise.all([fetchDump(build), fetchDumpV2(build)]);
+
+    const response = await runWorker<DumpResponse>(
+        new Worker(new URL('./Workers/dump.worker.ts', import.meta.url), { type: 'module' }),
+        { file, v2File },
+    );
+
+    if (!response.ok)
+        throw new Error(response.error);
+
+    return response.database;
+}
+
+export function formatBuildDate(build: BuildRecord): string | null {
+    if (!build.Date)
+        return null;
+
+    return new Date(build.Date).toLocaleString(undefined, {
+        dateStyle: 'full',
+        timeStyle: 'short',
+    });
+}

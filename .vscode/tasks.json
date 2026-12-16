@@ -2,10 +2,15 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Website: tests",
+            "type": "npm",
+            "script": "test",
+            "problemMatcher": []
+        },
+        {
             "label": "Website: build",
             "type": "npm",
             "script": "build",
-            "path": "app",
             "problemMatcher": "$tsc"
         },
         {
@@ -13,7 +18,7 @@
             "type": "process",
             "command": "node",
             "args": [
-                "${workspaceFolder}${pathSeparator}app${pathSeparator}node_modules${pathSeparator}vite${pathSeparator}bin${pathSeparator}vite.js",
+                "${workspaceFolder}${pathSeparator}node_modules${pathSeparator}vite${pathSeparator}bin${pathSeparator}vite.js",
                 "--host",
                 "127.0.0.1",
                 "--port",
@@ -23,7 +28,7 @@
                 "/index.html"
             ],
             "options": {
-                "cwd": "${workspaceFolder}${pathSeparator}app"
+                "cwd": "${workspaceFolder}"
             },
             "isBackground": true,
             "problemMatcher": {
