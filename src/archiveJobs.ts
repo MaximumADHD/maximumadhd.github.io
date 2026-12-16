@@ -9,7 +9,7 @@ interface FetchedDump {
     full: boolean;
 }
 
-// Live builds only have full dumps, so they request full dumps from the archive builds they're compared with.
+// Live builds prefer full dumps, so they request full dumps from the archive builds they're compared with.
 async function fetchDump(build: BuildRecord, preferFull: boolean = build.Source === 'live'): Promise<FetchedDump> {
     const { response, full } = await fetchBuildDump(build, preferFull);
     const name = full ? FULL_DUMP_FILE : DUMP_FILE;
@@ -44,11 +44,19 @@ export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord
         fetchDumpV2(newBuild),
     ]);
 
-    // A full dump compared against a partial one reports omitted non-public APIs as removals.
+    // A full dump compared against a partial one reports omitted non-public APIs as removals,
+    // so both sides use full dumps when possible, and otherwise both fall back to partial ones.
     if (oldDump.full !== newDump.full && !preferFull) {
         [oldDump, newDump] = await Promise.all([
             oldDump.full ? oldDump : fetchDump(oldBuild, true),
             newDump.full ? newDump : fetchDump(newBuild, true),
+        ]);
+    }
+
+    if (oldDump.full !== newDump.full) {
+        [oldDump, newDump] = await Promise.all([
+            oldDump.full ? fetchDump(oldBuild, false) : oldDump,
+            newDump.full ? fetchDump(newBuild, false) : newDump,
         ]);
     }
 

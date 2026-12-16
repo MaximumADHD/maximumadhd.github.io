@@ -256,8 +256,18 @@ export async function fetchBuildDump(build: BuildRecord, preferFull: boolean): P
         }
     }
 
-    // Builds the archive can't provide are fetched from Roblox's CDN, which only hosts full dumps.
-    return { response: await fetch(`${CDN_ROOT_URL}/${build.GUID}-${FULL_DUMP_FILE}`), full: true };
+    // Builds the archive can't provide are fetched from Roblox's CDN, falling back to the other dump kind if needed.
+    const cdnFiles = preferFull ? [FULL_DUMP_FILE, DUMP_FILE] : [DUMP_FILE, FULL_DUMP_FILE];
+
+    for (const file of cdnFiles) {
+        const response = await fetchIfOk(`${CDN_ROOT_URL}/${build.GUID}-${file}`);
+
+        if (response)
+            return { response, full: file === FULL_DUMP_FILE };
+    }
+
+    // Neither exists, so return the failed request for its status.
+    return { response: await fetch(`${CDN_ROOT_URL}/${build.GUID}-${cdnFiles[0]}`), full: cdnFiles[0] === FULL_DUMP_FILE };
 }
 
 // v2 dumps only exist for newer builds, so this resolves to null when neither the archive nor the CDN has one.

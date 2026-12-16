@@ -20,7 +20,7 @@ the site needing to be rebuilt or redeployed.
 | Builds from 2007 to 2011 | Local archive in [`public/archives`](public/archives) |
 | Archived builds | [RobloxAPI/build-archive](https://github.com/RobloxAPI/build-archive) |
 | Newer builds | [Roblox-Client-Tracker's `version-history.json`](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/roblox/version-history.json) |
-| API dumps for newer builds | Roblox's CDN (`setup.rbxcdn.com/{GUID}-Full-API-Dump.json`) |
+| API dumps for newer builds | Roblox's CDN (`setup.rbxcdn.com/{GUID}-Full-API-Dump.json`, or `{GUID}-API-Dump.json` if there's no full dump) |
 | Upload dates for newer builds | Roblox's [`DeployHistory.txt`](https://setup.rbxcdn.com/DeployHistory.txt) |
 | Class security and simulation access | v2 API dumps (`API-Dump-2.json`), when available |
 | Docs summaries | [Roblox-Client-Tracker's docs export](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/roblox/api-docs/mini/en-us.json) |

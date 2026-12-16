@@ -1,5 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { parseDeployHistory } from '../buildArchives';
+import { describe, expect, it, vi } from 'vitest';
+import { fetchBuildDump, parseDeployHistory } from '../buildArchives';
+
+describe('fetchBuildDump', () => {
+    it('falls back to the partial CDN dump when the full one is missing', async () => {
+        const requested: string[] = [];
+
+        vi.stubGlobal('fetch', async (url: string) => {
+            requested.push(url);
+            return new Response('{}', { status: url.endsWith('-Full-API-Dump.json') ? 404 : 200 });
+        });
+
+        const build = { GUID: 'version-abc', Group: 'production', Version: '0.751.0.1', Source: 'live' as const };
+        const { response, full } = await fetchBuildDump(build, true);
+
+        expect(response.ok).toBe(true);
+        expect(full).toBe(false);
+        expect(requested.at(-1)).toBe('https://setup.rbxcdn.com/version-abc-API-Dump.json');
+
+        vi.unstubAllGlobals();
+    });
+});
 
 describe('parseDeployHistory', () => {
     const index = parseDeployHistory([
