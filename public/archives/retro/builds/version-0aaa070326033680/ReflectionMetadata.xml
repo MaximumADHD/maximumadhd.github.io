@@ -362,13 +362,6 @@
         </Item>
         <Item class="ReflectionMetadataMember">
           <Properties>
-            <string name="Name">children</string>
-            <bool name="Deprecated">true</bool>
-            <string name="summary">Use GetChildren() instead</string>
-          </Properties>
-        </Item>
-        <Item class="ReflectionMetadataMember">
-          <Properties>
             <string name="Name">GetChildren</string>
             <string name="summary">Returns a read-only table of this Object's children</string>
           </Properties>
@@ -583,32 +576,12 @@
         <string name="ExplorerOrder">10</string>
         <string name="ExplorerImageIndex">2</string>
       </Properties>
-      <Item class="ReflectionMetadataFunctions">
-        <Properties></Properties>
-        <Item class="ReflectionMetadataMember">
-          <Properties>
-            <string name="Name">move</string>
-            <bool name="Deprecated">true</bool>
-            <string name="summary">Use MoveTo() instead</string>
-          </Properties>
-        </Item>
-      </Item>
     </Item>
 
     <Item class="ReflectionMetadataClass">
       <Properties>
         <string name="Name">DataModel</string>
       </Properties>
-      <Item class="ReflectionMetadataFunctions">
-        <Properties></Properties>
-        <Item class="ReflectionMetadataMember">
-          <Properties>
-            <string name="Name">get</string>
-            <bool name="Deprecated">true</bool>
-            <string name="summary">Use GetObjects() instead</string>
-          </Properties>
-        </Item>
-      </Item>
     </Item>
 
     <Item class="ReflectionMetadataClass">
@@ -633,16 +606,6 @@
         <string name="ExplorerOrder">2</string>
         <string name="ExplorerImageIndex">21</string>
       </Properties>
-      <Item class="ReflectionMetadataFunctions">
-        <Properties></Properties>
-        <Item class="ReflectionMetadataMember">
-          <Properties>
-            <string name="Name">players</string>
-            <bool name="Deprecated">true</bool>
-            <string name="summary">Use GetPlayers() instead</string>
-          </Properties>
-        </Item>
-      </Item>
     </Item>
 
     <Item class="ReflectionMetadataClass">
@@ -675,16 +638,6 @@
         <string name="ExplorerOrder">1</string>
         <string name="ExplorerImageIndex">12</string>
       </Properties>
-      <Item class="ReflectionMetadataFunctions">
-        <Properties></Properties>
-        <Item class="ReflectionMetadataMember">
-          <Properties>
-            <string name="Name">playerFromCharacter</string>
-            <bool name="Deprecated">true</bool>
-            <string name="summary">Use GetPlayerFromCharacter() instead</string>
-          </Properties>
-        </Item>
-      </Item>
       <Item class="ReflectionMetadataEvents">
         <Properties></Properties>
         <Item class="ReflectionMetadataMember">
