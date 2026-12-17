@@ -23,6 +23,7 @@ import {
     simulationAccessText,
     threadSafetyText,
     inQuotes,
+    memberName,
 } from "../format";
 
 interface ValueViewProps {
@@ -124,7 +125,7 @@ function DiffEntry({ diff }: DiffEntryProps): ReactNode {
     if (diff.Type === "Changed") {
         const multiline = diffText(diff, false).includes("\r\n");
         const target = diff.Target;
-        const docsKey = isMember(target) ? memberDocsKey(target.Parent.Name, target.Name) : undefined;
+        const docsKey = isMember(target) ? memberDocsKey(target.Parent.Name, memberName(target)) : undefined;
 
         content = <>
             {" the "}

@@ -6,6 +6,7 @@ import type {
     SecurityType,
     Serialization,
     DescriptorType,
+    MemberDescriptor,
     PropertySecurity,
 } from "./apiDumpV1";
 
@@ -242,6 +243,12 @@ export function valueText(target: Value) {
     }
 }
 
+// Old dumps give members that duplicate another member's name a trailing underscore and a Duplicate tag.
+// The underscore keeps them distinct for diffing, but isn't part of the name scripts use.
+export function memberName(desc: MemberDescriptor): string {
+    return desc.Tags.includes("Duplicate") ? desc.Name.replace(/_+$/, "") : desc.Name;
+}
+
 export type Token =
     | TypeValue<"Tags", string[]>
     | TypeValue<"Type", LuauType>
@@ -258,6 +265,7 @@ export function descriptorTokens(desc: Descriptor, detailed: boolean): Token[] {
 
     let descType = desc.DescriptorType;
     let isEnum = descType === "EnumItem";
+    const name = isMember(desc) ? memberName(desc) : desc.Name;
 
     if ("Parent" in desc) {
         let parentUrl = DOCS_URL_BASE
@@ -292,17 +300,17 @@ export function descriptorTokens(desc: Descriptor, detailed: boolean): Token[] {
             tokens.push({
                 Name: "Name",
                 Type: "Link",
-                Url: parentUrl + '#' + desc.Name,
+                Url: parentUrl + '#' + name,
                 
                 Description: ANCHOR_PREFIX
                     + descType.toLowerCase()
                     + ": `"
                     + desc.Parent.Name 
                     + (descType === "Function" ? ":" : ".")
-                    + desc.Name
+                    + name
                     + "`",
                 
-                Value: desc.Name,
+                Value: name,
             });
         }
     } else if (descType == "Class" || descType == "Enum") {

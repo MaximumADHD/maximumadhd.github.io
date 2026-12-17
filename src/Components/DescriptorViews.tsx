@@ -19,6 +19,7 @@ import {
     LUAU_TYPES,
     luauType,
     inQuotes,
+    memberName,
 } from "../format";
 
 import {
@@ -355,7 +356,7 @@ export function DescriptorView({
                 case "Parameters": {
                     content = <ParametersView
                         values={token.Value}
-                        docsKey={isMember(desc) ? memberDocsKey(desc.Parent.Name, desc.Name) : undefined}
+                        docsKey={isMember(desc) ? memberDocsKey(desc.Parent.Name, memberName(desc)) : undefined}
                     />;
                     break;
                 }
