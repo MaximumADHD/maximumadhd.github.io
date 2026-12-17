@@ -439,6 +439,12 @@ span[tabindex="0"] {
     cursor: help;
 }
 
+/* Tooltip triggers use double taps to follow links, so the browser's double-tap zoom is turned off on them. */
+.diff-output a,
+span[tabindex="0"] {
+    touch-action: manipulation;
+}
+
 span.darken {
     background-color: #051525;
     color: #6f7f8f !important;

@@ -5,9 +5,12 @@ import remarkBreaks from 'remark-breaks';
 import Markdown from 'react-markdown';
 import { ANCHOR_PREFIX, DOCS_URL_BASE } from '../format';
 import { docsKeyFromUrl, fetchDocsSummary } from '../creatorDocs';
-import type { ReactNode, RefObject } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 
 let activeTooltip: { id: string; close: () => void } | null = null;
+
+// Two taps on the same link within this window follow it.
+const DOUBLE_TAP_MS = 400;
 
 export const tagDescriptions: Record<string, string> = {
     ReadOnly: 'This property can only be read by scripts. Attempting to write to it will result in an error.',
@@ -21,6 +24,7 @@ export const tagDescriptions: Record<string, string> = {
     NotBrowsable: 'This API will not be shown in the object browser, or in enum dropdowns.',
     Yields: 'Calling this function will temporarily yield the running thread until a response is received.',
     CustomLuaState: 'Internally, this function\'s C++ implementation bypasses reflection and hooks into the `lua_State` C-struct directly. It may not directly follow the described argument(s) and return type(s) of the API signature.',
+    Duplicate: 'This API directly shadows another API (which is a rule violation in Roblox\'s API design). This is a historical artifact and does not appear in modern builds.'
 };
 
 const securityDescriptions: Record<string, string> = {
@@ -198,6 +202,8 @@ interface TooltipTriggerProps<T extends HTMLElement> {
     onMouseLeave: () => void;
     onFocus: () => void;
     onBlur: () => void;
+    onPointerDown: (event: ReactPointerEvent<T>) => void;
+    onClick: (event: ReactMouseEvent<T>) => void;
 }
 
 const MEMBER_KINDS = new Set(['property', 'function', 'event', 'callback']);
@@ -262,6 +268,11 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
     // Set while hovering a docsOnly tooltip whose docs haven't been checked yet.
     const pendingShow = useRef(false);
 
+    // Touch has no hover, so a tap shows the tooltip, and links are only followed on a double tap.
+    const touchTap = useRef(false);
+    const lastTap = useRef(-Infinity);
+    const [viaTouch, setViaTouch] = useState(false);
+
     useEffect(() => {
         if ((!open && !requested) || !docsKey || summary?.key === docsKey)
             return;
@@ -285,6 +296,9 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
         description = undefined;
     else if (description)
         description = docsDescription(description, summaryText, docsMissing);
+
+    if (description && viaTouch)
+        description = description.replace(/\bClick(?: here)?\b/g, 'Double-tap');
 
     // Quick spring-driven fade for the tooltip appearing and disappearing.
     const transitions = useTransition(open, {
@@ -454,6 +468,17 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
             hide();
         };
 
+        // Tapping or clicking anywhere outside the trigger and tooltip dismisses it.
+        // Touch needs this because emulated mouseleave events are unreliable.
+        const pressedOutside = (event: PointerEvent) => {
+            const target = event.target;
+
+            if (target instanceof Node && (trigger.current?.contains(target) || tooltip.current?.contains(target)))
+                return;
+
+            hide();
+        };
+
         const observer = new ResizeObserver(measure);
         measure();
 
@@ -463,6 +488,7 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
         window.addEventListener('resize', hide);
         window.addEventListener('mousemove', move, { passive: true });
         window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+        window.addEventListener('pointerdown', pressedOutside, true);
 
         window.visualViewport?.addEventListener('resize', hide);
         window.addEventListener('keydown', dismiss);
@@ -472,6 +498,7 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
             window.removeEventListener('mousemove', move);
             window.removeEventListener('resize', hide);
             window.removeEventListener('scroll', scrolled, true);
+            window.removeEventListener('pointerdown', pressedOutside, true);
             window.visualViewport?.removeEventListener('resize', hide);
             window.removeEventListener('keydown', dismiss);
         };
@@ -499,6 +526,33 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
             onMouseLeave: hideSoon,
             onFocus: () => show(null),
             onBlur: hideSoon,
+
+            onPointerDown: (event) => {
+                const touch = event.pointerType === 'touch';
+                touchTap.current = touch;
+                setViaTouch(touch);
+            },
+
+            // A single tap only shows the tooltip; links are followed on a double tap.
+            // The innermost tapped trigger decides, so nested links don't also handle the tap.
+            onClick: (event) => {
+                const touch = touchTap.current;
+                touchTap.current = false;
+
+                if (!touch)
+                    return;
+
+                event.stopPropagation();
+
+                const now = event.timeStamp;
+                const doubleTap = now - lastTap.current <= DOUBLE_TAP_MS;
+                lastTap.current = doubleTap ? -Infinity : now;
+
+                if (!doubleTap) {
+                    event.preventDefault();
+                    show(null);
+                }
+            },
         },
         overlay,
         docsMissing,
