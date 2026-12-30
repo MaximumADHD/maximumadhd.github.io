@@ -19,6 +19,7 @@ import { enumItemDocsKey } from "./creatorDocs";
 
 export const LUAU_TYPES: Record<string, string> = {
     Dictionary: "{ [string]: any }",
+    User: "(number | User)",
     Map: "{ [any]: any }",
     Array: "{ any }",
     Objects: "{ Instance }",
@@ -201,7 +202,11 @@ interface TypeValue<T extends string, V> {
 
 export type Value =
     | TypeValue<"string", string>
-    | TypeValue<"number", number>
+    | TypeValue<"Default", string>
+    | TypeValue<"number", number | bigint>
+    | TypeValue<"boolean", boolean>
+    | TypeValue<"Enum", string> & { EnumName: string }
+    | TypeValue<"nil", null>
     | TypeValue<"Serialization", string>
     | TypeValue<"ReadWrite", PropertySecurity>
     | TypeValue<"Security", SecurityType> & { Prefix: string }
@@ -212,13 +217,60 @@ export type Value =
     | TypeValue<"Type", LuauType>
     | TypeValue<"Tags", string[]>
 
+const NUMBER_TYPES = new Set(["int", "int64", "float", "double", "number"]);
+const INTEGER_TYPES = new Set(["int", "int64"]);
+const NUMERIC_DEFAULT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+export function propertyDefaultValue(value: string, type: LuauType): Value {
+    const name = absoluteName(type);
+
+    if (type.Category === "Primitive" && NUMBER_TYPES.has(name)) {
+        if (INTEGER_TYPES.has(name) && /^[+-]?\d+$/.test(value)) {
+            const integer = BigInt(value);
+
+            if (integer > BigInt(Number.MAX_SAFE_INTEGER) || integer < BigInt(Number.MIN_SAFE_INTEGER)) {
+                return { Type: "number", Value: integer };
+            }
+        }
+
+        if (/^[+-]?inf(?:inity)?$/i.test(value))
+            return { Type: "number", Value: value.startsWith("-") ? -Infinity : Infinity };
+
+        if (NUMERIC_DEFAULT.test(value) && Number.isFinite(Number(value)))
+            return { Type: "number", Value: Number(value) };
+
+        console.warn(`Invalid numeric default for ${name}:`, value);
+    } else if (type.Category === "Primitive" && (name === "bool" || name === "boolean")) {
+        if (value === "true" || value === "false")
+            return { Type: "boolean", Value: value === "true" };
+
+        console.warn(`Invalid boolean default for ${name}:`, value);
+    } else if (type.Category === "Enum") {
+        return { Type: "Enum", EnumName: name, Value: value };
+    } else if (type.Category === "Class" && value === "nullptr") {
+        return { Type: "nil", Value: null };
+    }
+
+    return { Type: "Default", Value: value };
+}
+
 export function valueText(target: Value) {
     switch (target.Type) {
+        case "Default": {
+            return JSON.stringify(target.Value);
+        }
+        case "Enum": {
+            return `Enum.${target.EnumName}.${target.Value}`;
+        }
+        case "nil": {
+            return "nil";
+        }
         case "SimulationAccess": {
             return simulationAccessText(target.Value, true);
         }
         case "string":
         case "number":
+        case "boolean":
         case "Serialization": {
             return String(target.Value);
         }

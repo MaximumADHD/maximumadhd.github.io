@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hidden, parseDatabase } from '../apiDumpV1';
+import { isHidden, parseDatabase } from '../apiDumpV1';
 import { enrichDatabase } from '../apiDumpV2';
 import { compareDatabases, diffText } from '../differ';
 
@@ -41,8 +41,8 @@ describe('enrichDatabase', () => {
     });
 
     it('hides members of high security classes', () => {
-        expect(hidden(enriched('RobloxScript', false).Classes.get('Part')!.Members[0])).toBe(true);
-        expect(hidden(enriched('Plugin', false).Classes.get('Part')!.Members[0])).toBe(false);
+        expect(isHidden(enriched('RobloxScript', false).Classes.get('Part')!.Members[0])).toBe(true);
+        expect(isHidden(enriched('Plugin', false).Classes.get('Part')!.Members[0])).toBe(false);
     });
 
     it('diffs v2 data only when both dumps have it', () => {

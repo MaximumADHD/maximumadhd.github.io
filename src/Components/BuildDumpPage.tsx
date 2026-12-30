@@ -29,7 +29,9 @@ export function BuildDumpPage({ guid, promiseBuilds }: BuildDumpPageProps): Reac
                 : entries.find(entry => entry.build.GUID === guid)?.build;
 
             if (!found)
-                throw new Error(`No archived build has the GUID ${guid}.`);
+                throw new Error(guid === LATEST_DUMP
+                    ? 'No archived builds are available.'
+                    : `No archived build has the GUID ${guid}.`);
 
             if (!cancelled)
                 setBuild(found);

@@ -538,10 +538,10 @@ main > hr {
     gap: 4px;
 }
 
-/* Indent expanded contents past the arrow (32px + 8px gap) so they line up with the header text. */
+/* Indent expanded contents past the arrow and gap so they line up with the header text. */
 .build-entry > :not(summary) {
     margin-top: 12px;
-    margin-left: 12px;
+    margin-left: 28px;
 }
 
 .build-version {

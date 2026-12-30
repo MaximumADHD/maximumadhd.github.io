@@ -1,4 +1,5 @@
 import type { Database, SecurityType } from "./apiDumpV1";
+import { propertyDefault } from "./apiDumpV1";
 
 const V2_SECURITY: Record<string, SecurityType> = {
     None: "None",
@@ -17,7 +18,7 @@ function maybeObject(value: unknown): Record<string, unknown> | null {
     return value as Record<string, unknown>;
 }
 
-// The v2 schema adds class security and simulation access, but its implementation is missing other data that v1 has.
+// The v2 schema adds class security, simulation access and property defaults, but is missing other data v1 has.
 // It only fills those fields in, and is read leniently so a malformed entry can't break the v1 dump.
 export function enrichDatabase(database: Database, value: unknown): void {
     const classes = maybeObject(value)?.classes;
@@ -51,6 +52,12 @@ export function enrichDatabase(database: Database, value: unknown): void {
             if (member && member.DescriptorType === rawMember?.memberType && typeof rawMember.simulationAccess === "boolean") {
                 member.SimulationAccess = rawMember.simulationAccess;
             }
+
+            const defaultValue = maybeObject(rawMember?.type)?.defaultValue;
+
+            if (member?.DescriptorType === "Property" && rawMember?.memberType === "Property"
+                && member.Default === null && typeof defaultValue === "string")
+                member.Default = propertyDefault(defaultValue);
         }
     }
 }

@@ -16,8 +16,11 @@ import type { Value } from "./format";
 
 import {
     descriptorText,
+    memberName,
+    propertyDefaultValue,
     securityText,
     serializationText,
+    simulationAccessText,
     tagsText,
     valueText,
 } from "./format";
@@ -153,9 +156,13 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
         detailed = type === "Added",
         field = target.DescriptorType as string,
     ): Diff => {
-        target.Tags = target.Tags.map((t) =>
-            t === "Deprecated" ? "Preliminary" : t,
-        );
+        const deprecatedCamelMember = type === "Added" && detailed && isMember(target)
+            && /^[a-z][a-zA-Z0-9]*$/.test(memberName(target));
+
+        if (!deprecatedCamelMember)
+            target.Tags = target.Tags.map((t) =>
+                t === "Deprecated" ? "Preliminary" : t,
+            );
 
         return record(type, target, detailed, field);
     };
@@ -393,6 +400,18 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                     stringValue(oldMember.Category),
                     stringValue(newMember.Category),
                 );
+
+                if (oldMember.Default !== null && newMember.Default !== null
+                    && !oldMember.Tags.includes("ReadOnly") && !newMember.Tags.includes("ReadOnly")
+                    && oldMember.Security.Write !== "NotAccessibleSecurity"
+                    && newMember.Security.Write !== "NotAccessibleSecurity"
+                    // This default depends on the machine used to produce the dump.
+                    && !(newMember.Parent.Name === "NetworkSettings" && newMember.Name === "EmulatedTotalMemoryInMb"))
+                    changed(
+                        newMember, "default value",
+                        propertyDefaultValue(oldMember.Default, oldMember.ValueType),
+                        propertyDefaultValue(newMember.Default, newMember.ValueType),
+                    );
             } else if ("Parameters" in oldMember && "Parameters" in newMember) {
                 changed(
                     newMember, "security",
@@ -416,6 +435,14 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                         
                         { Type: "Type", Value: oldMember.ReturnType },
                         { Type: "Type", Value: newMember.ReturnType },
+                    );
+                }
+
+                if ("SimulationAccess" in oldMember && "SimulationAccess" in newMember) {
+                    changed(
+                        newMember, "simulation access",
+                        { Type: "SimulationAccess", Value: !!oldMember.SimulationAccess },
+                        { Type: "SimulationAccess", Value: !!newMember.SimulationAccess },
                     );
                 }
             }

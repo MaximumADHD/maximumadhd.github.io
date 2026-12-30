@@ -24,7 +24,8 @@ export const tagDescriptions: Record<string, string> = {
     NotBrowsable: 'This API will not be shown in the object browser, or in enum dropdowns.',
     Yields: 'Calling this function will temporarily yield the running thread until a response is received.',
     CustomLuaState: 'Internally, this function\'s C++ implementation bypasses reflection and hooks into the `lua_State` C-struct directly. It may not directly follow the described argument(s) and return type(s) of the API signature.',
-    Duplicate: 'This API directly shadows another API (which is a rule violation in Roblox\'s API design). This is a historical artifact and does not appear in modern builds.'
+    Duplicate: 'This API directly shadows another API (which is a rule violation in Roblox\'s API design). This is a historical artifact and does not appear in modern builds.',
+    CanYield: 'This API *can* yield the running thread temporarily until a response is received, but it may also resume immediately if a response is already available.',
 };
 
 const securityDescriptions: Record<string, string> = {
@@ -248,7 +249,7 @@ function docsDescription(description: string, summary: string | undefined, missi
 // element, plus the portal overlay to render alongside it.
 // With docsOnly, the tooltip only appears once the docs have been checked for docsKey.
 // docsMissing is set once the docs are known to have no summary for docsKey.
-export function useTooltip<T extends HTMLElement>(description: string | undefined, docsKey?: string, docsOnly = false): {
+export function useTooltip<T extends HTMLElement>(description: string | undefined, docsKey?: string, docsOnly = false, reflectionSummary?: string | null): {
     trigger: TooltipTriggerProps<T>;
     overlay: ReactNode;
     docsMissing: boolean;
@@ -274,7 +275,7 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
     const [viaTouch, setViaTouch] = useState(false);
 
     useEffect(() => {
-        if ((!open && !requested) || !docsKey || summary?.key === docsKey)
+        if (reflectionSummary !== undefined || (!open && !requested) || !docsKey || summary?.key === docsKey)
             return;
 
         let cancelled = false;
@@ -286,11 +287,11 @@ export function useTooltip<T extends HTMLElement>(description: string | undefine
         });
 
         return () => { cancelled = true; };
-    }, [open, requested, docsKey, summary]);
+    }, [open, requested, docsKey, summary, reflectionSummary]);
 
     const known = summary?.key === docsKey ? summary : null;
-    const summaryText = known?.text ?? undefined;
-    const docsMissing = known !== null && known.text === null;
+    const summaryText = reflectionSummary !== undefined ? reflectionSummary ?? undefined : known?.text ?? undefined;
+    const docsMissing = reflectionSummary === undefined && known !== null && known.text === null;
 
     if (docsOnly && !summaryText && !docsMissing)
         description = undefined;
@@ -608,6 +609,7 @@ interface TooltipAnchorProps {
     href: string;
     description: string;
     className?: string;
+    reflectionSummary?: string | null;
     children: ReactNode;
 }
 
@@ -617,9 +619,10 @@ export function TooltipAnchor({
     href,
     description,
     className,
+    reflectionSummary,
     children,
 }: TooltipAnchorProps): ReactNode {
-    const { trigger, overlay, docsMissing } = useTooltip<HTMLAnchorElement>(description, docsKeyFromUrl(href));
+    const { trigger, overlay, docsMissing } = useTooltip<HTMLAnchorElement>(description, docsKeyFromUrl(href), false, reflectionSummary);
 
     // Once the docs are known to have nothing for this link, it's disabled but stays focusable for its tooltip.
     return (<>

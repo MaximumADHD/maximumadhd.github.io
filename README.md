@@ -3,15 +3,21 @@
 A website for browsing the history of Roblox's engine API, live at
 **[maximumadhd.github.io](https://maximumadhd.github.io/)**.
 
-- **See what changed in every build.** Each Roblox Studio build is listed by year.
-  Open one to see everything added, removed, or changed since the build before it.
-- **Browse a full API dump.** Every build links to its complete API: classes,
+- **See what changed in each release.** The latest patch of each Roblox Studio
+  release is listed by year. Open one to see everything added, removed, or
+  changed since the previous listed build in its lineage. When lineages overlap,
+  changes can be shown in separate segments through the shared build.
+- **Browse a full API dump.** Each listed build links to its complete API: classes,
   members, enums, tags, security levels, and more.
-- **Hover for docs.** Classes, members, enums, and function arguments show their
-  summary from Roblox's creator docs, with a link to the full page.
+- **Hover for docs.** Classes and members use their build's reflection
+  summaries when metadata is available; otherwise, summaries come from
+  Roblox's creator docs.
 
 Everything runs in the browser. New Roblox builds show up on their own, without
 the site needing to be rebuilt or redeployed.
+
+Use [`?dump=latest`](https://maximumadhd.github.io/?dump=latest) for a permanent
+link to the newest available build's API dump.
 
 ## Where the data comes from
 
@@ -23,6 +29,8 @@ the site needing to be rebuilt or redeployed.
 | API dumps for newer builds | Roblox's CDN (`setup.rbxcdn.com/{GUID}-Full-API-Dump.json`, or `{GUID}-API-Dump.json` if there's no full dump) |
 | Upload dates for newer builds | Roblox's [`DeployHistory.txt`](https://setup.rbxcdn.com/DeployHistory.txt) |
 | Class security and simulation access | v2 API dumps (`API-Dump-2.json`), when available |
+| Property defaults | Full or v2 API dumps, when available |
+| Historical summaries | Each build's `ReflectionMetadata.xml`, when available |
 | Docs summaries | [Roblox-Client-Tracker's docs export](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/roblox/api-docs/mini/en-us.json) |
 
 The build archive is no longer kept up to date, so builds it's missing come
@@ -101,7 +109,9 @@ can be made differently from the remote archive's.
 
 The comparison is a port of the differ in
 [Roblox-API-Dump-Tool](https://github.com/MaximumADHD/Roblox-API-Dump-Tool), so
-its results match the desktop tool's.
+its results generally match the desktop tool's. Historical tag spellings are
+normalized, and newly added deprecated camelCase members retain their
+`Deprecated` tag.
 
 - Two builds are only compared when both have the same kind of dump. A full
   dump includes non-public APIs, so comparing it with a public-only dump would
@@ -109,4 +119,14 @@ its results match the desktop tool's.
   loaded as a full dump too.
 - Class security and simulation access only come from v2 dumps. They're only
   compared when both builds have one, so older builds don't show false changes.
+- Property defaults are compared only when both values are available and the
+  property is writable in both builds. Numbers, booleans, enums, and null
+  instance references are shown using their types. Full dumps may be loaded
+  separately for defaults without adding their non-public APIs to a
+  partial-dump comparison. The machine-dependent default of
+  `NetworkSettings.EmulatedTotalMemoryInMb` is ignored.
+- When reflection metadata is present, its summaries are shown instead of current
+  creator docs, which can describe a different version; entries without a
+  reflection summary do not fall back to those current docs. Deprecation tags
+  come from the API dump, not reflection metadata.
 - Each build's diff is computed in your browser when you open it.

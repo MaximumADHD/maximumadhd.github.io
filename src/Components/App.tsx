@@ -10,19 +10,19 @@ const MIN_YEAR = 2007;
 
 export default function App() {
     const currentYear = useMemo(() => new Date().getFullYear(), []);
-    const [year, setYear] = useState(currentYear);
-
     const dumpGuid = useMemo(() => new URLSearchParams(window.location.search).get('dump'), []);
-
     const promiseBuilds = useMemo(() => fetchBuildHistory(), []);
+
     const [history, setHistory] = useState<BuildHistoryEntry[]>([]);
+    const [year, setYear] = useState(currentYear);
 
     useEffect(() => {
         let cancelled = false;
 
         promiseBuilds.then(entries => {
-            if (!cancelled)
+            if (!cancelled) {
                 setHistory(entries);
+            }
         });
 
         return () => {
@@ -33,7 +33,7 @@ export default function App() {
     // Predecessors come from the build's whole lineage, so the first build of a year still diffs against the prior year.
     // Builds with no known year are listed under the current one.
     const builds = useMemo(() => history
-        .filter(entry => (entry.year ?? currentYear) === year)
+        .filter(entry => entry.isLatestPatch && (entry.year ?? currentYear) === year)
         .reverse(), [history, year, currentYear]);
 
     // History is sorted oldest-first.
@@ -52,7 +52,7 @@ export default function App() {
             <h1>📚 The Roblox API Archive 📚</h1>
     
             {latest && <div>
-                <a href={`?dump=${encodeURIComponent(latest.GUID)}`}>View the latest API Dump</a>
+                <a href="?dump=latest">View the latest API Dump</a>
                 {' '}<span className="build-label">({latest.Version})</span>
             </div>}
 
@@ -72,8 +72,8 @@ export default function App() {
 
         <hr/>
         
-        {builds.map(({ build, previous }) => (<Fragment key={build.GUID}>
-            <BuildEntry build={build} previous={previous} />
+        {builds.map(({ build, previous, bridge }) => (<Fragment key={build.GUID}>
+            <BuildEntry build={build} previous={previous} bridge={bridge} />
             <hr/>
         </Fragment>))}
     </main>

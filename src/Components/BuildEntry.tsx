@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { BuildRecord } from '../buildArchives';
+import type { BuildHistoryEntry, BuildRecord } from '../buildArchives';
 import type { Database } from '../apiDumpV1';
 import type { Diff } from '../differ';
+
 import { compareBuilds, formatBuildDate, parseBuild } from '../archiveJobs';
 import { DiffView } from './DiffView';
 import { DumpView } from './DumpView';
@@ -11,16 +12,17 @@ import { DumpView } from './DumpView';
 type EntryState =
     { status: 'idle' } |
     { status: 'loading' } |
-    { status: 'diff'; diffs: Diff[] } |
+    { status: 'diff'; diffs: Diff[]; bridgeDiffs: Diff[] | null } |
     { status: 'dump'; database: Database } |
     { status: 'error'; error: string };
 
 interface BuildEntryProps {
     build: BuildRecord;
     previous: BuildRecord | null;
+    bridge: BuildHistoryEntry['bridge'];
 }
 
-export function BuildEntry({ build, previous }: BuildEntryProps): ReactNode {
+export function BuildEntry({ build, previous, bridge }: BuildEntryProps): ReactNode {
     const [state, setState] = useState<EntryState>({ status: 'idle' });
 
     function load() {
@@ -30,15 +32,16 @@ export function BuildEntry({ build, previous }: BuildEntryProps): ReactNode {
         setState({ status: 'loading' });
 
         const task: Promise<EntryState> = previous
-            ? compareBuilds(previous, build).then(diffs => ({ status: 'diff', diffs }))
+            ? Promise.all([
+                compareBuilds(previous, build),
+                bridge ? compareBuilds(bridge.previous, bridge.build) : Promise.resolve(null),
+            ]).then(([diffs, bridgeDiffs]) => ({ status: 'diff', diffs, bridgeDiffs }))
             : parseBuild(build).then(database => ({ status: 'dump', database }));
 
-        task
-            .then(setState)
-            .catch(error => setState({
-                status: 'error',
-                error: error instanceof Error ? error.message : String(error),
-            }));
+        task.then(setState).catch(error => setState({
+            status: 'error',
+            error: error instanceof Error ? error.message : String(error),
+        }));
     }
 
     let content: ReactNode;
@@ -49,10 +52,22 @@ export function BuildEntry({ build, previous }: BuildEntryProps): ReactNode {
         content = <p className="error">{state.error}</p>;
     else if (state.status === 'dump')
         content = <>
-            <p className="help">Whoa, you've reached the earliest available build in the archive!<br/>Maybe we'll find earlier builds someday... if they haven't succumbed to hard-drive failure yet 🙏<br/>Here's what Roblox's API looked like at this stage:</p>
+            <p className="help">This is the earliest available build in its archive lineage, so there is no earlier compatible build to compare against.<br/>Here's what Roblox's API looked like at this stage:</p>
             <div className="diff-output"><DumpView database={state.database} /></div>
         </>;
-    else if (state.diffs.length === 0)
+    else if (bridge && state.bridgeDiffs) {
+        content = state.bridgeDiffs.length === 0 && state.diffs.length === 0
+            ? <p className="help">No API changes since {bridge.previous.Version}.</p>
+            : <>
+                {state.bridgeDiffs.length > 0 && <>
+                    <div className="diff-output"><DiffView diffs={state.bridgeDiffs} /></div>
+                </>}
+                {state.diffs.length > 0 && <>
+                    <p className="help">Changes since {previous?.Version}:</p>
+                    <div className="diff-output"><DiffView diffs={state.diffs} /></div>
+                </>}
+            </>;
+    } else if (state.diffs.length === 0)
         content = <p className="help">No API changes since {previous?.Version}.</p>;
     else
         content = <div className="diff-output"><DiffView diffs={state.diffs} /></div>;
@@ -60,8 +75,9 @@ export function BuildEntry({ build, previous }: BuildEntryProps): ReactNode {
     return <details
         className="build-entry"
         onToggle={event => {
-            if (event.currentTarget.open)
+            if (event.currentTarget.open) {
                 load();
+            }
         }}
     >
         <summary>
@@ -71,9 +87,10 @@ export function BuildEntry({ build, previous }: BuildEntryProps): ReactNode {
                     {state.status === 'loading' && <span
                         className="inline-spinner"
                         role="status"
-                        aria-label={previous ? `Comparing with ${previous.Version}` : 'Loading the API dump'}
+                        aria-label={previous ? `Comparing with ${bridge?.previous.Version ?? previous.Version}` : 'Loading the API dump'}
                     />}
                 </div>
+
                 <div><span className="build-label">Uploaded:</span> {formatBuildDate(build) ?? <i>Date not available</i>}</div>
                 <div className="build-label">GUID: <i>{build.GUID}</i></div>
                 <div><a href={`?dump=${encodeURIComponent(build.GUID)}`}>View Full API Dump</a></div>

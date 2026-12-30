@@ -84,6 +84,8 @@ interface IDescriptor<T extends DescriptorType> {
     Name: string;
     Tags: string[];
     DescriptorType: T;
+    // Null means reflection metadata exists but has no summary for this descriptor.
+    ReflectionSummary?: string | null;
 }
 
 export interface ClassDescriptor extends IDescriptor<"Class"> {
@@ -118,6 +120,7 @@ export interface PropertyDescriptor extends IMemberDescriptor<"Property", Proper
     Serialization: Serialization;
     ValueType: LuauType;
     Category: string;
+    Default: string | null;
 }
 
 export interface FunctionDescriptor extends IMemberDescriptor<"Function"> {
@@ -198,6 +201,18 @@ function name(value: unknown, path: string): string {
     return result;
 }
 
+const UNAVAILABLE_DEFAULTS = new Set([
+    "__api_dump_class_not_creatable__",
+    "__api_dump_skipped_class__",
+    "__api_dump_no_string_value__",
+    "__api_dump_failed_to_create_class__",
+    "__api_dump_write_only_property__",
+]);
+
+export function propertyDefault(value: string): string | null {
+    return UNAVAILABLE_DEFAULTS.has(value) ? null : value;
+}
+
 function boolean(value: unknown, path: string): boolean {
     if (typeof value !== "boolean")
         throw new Error(`${path} must be a boolean.`);
@@ -213,19 +228,25 @@ export function cleanTags(tags: string[]): string[] {
     return tags.filter(tag => tag !== "NotReplicated" || !tags.includes("ReadOnly"));
 }
 
+const CANONICAL_TAGS = new Map([
+    "Backend", "CanYield", "CustomLuaState", "Deprecated", "Duplicate", "Hidden", "NoYield",
+    "NotBrowsable", "NotCreatable", "NotReplicated", "NotScriptable", "PlayerReplicated",
+    "Preliminary", "ReadOnly", "Service", "WriteOnly", "Yields",
+].map(tag => [tag.toLowerCase(), tag]));
+
 function tags(value: unknown, path: string): string[] {
     if (value === undefined)
         return [];
 
     const result = array(value, path).flatMap((item, i) => {
         if (typeof item === "string")
-            return [item];
+            return [CANONICAL_TAGS.get(item.toLowerCase()) ?? item];
 
         object(item, `${path}[${i}]`); // Metadata entries are not diffable tags.
         return [];
     });
 
-    return cleanTags(result);
+    return cleanTags([...new Set(result)]);
 }
 
 export function luauType(value: unknown, path: string): LuauType {
@@ -356,6 +377,7 @@ function member(value: unknown, parent: ClassDescriptor, path: string): MemberDe
             DescriptorType: "Property",
             ValueType: type,
             Category: string(raw.Category, `${path}.Category`),
+            Default: raw.Default == null ? null : propertyDefault(string(raw.Default, `${path}.Default`)),
 
             Security: {
                 Read: security(sec.Read, `${path}.Security.Read`),
@@ -616,14 +638,14 @@ export function isMember(desc: Descriptor): desc is MemberDescriptor {
     return isMemberType(descType);
 }
 
-export function hidden(desc: Descriptor): boolean {
+export function isHidden(desc: Descriptor): boolean {
     if (desc.Tags.includes("Hidden") || desc.Tags.includes("Deprecated"))
         return true;
 
     if (desc.DescriptorType === "Class") {
         return (
             SECURITY_LEVELS.indexOf(desc.Security) >= 4 ||
-            desc.Members.length > 0 && desc.Members.every(hidden)
+            desc.Members.length > 0 && desc.Members.every(isHidden)
         );
     }
     
@@ -650,7 +672,7 @@ export function hidden(desc: Descriptor): boolean {
 export function compareDescriptors(a: Descriptor, b: Descriptor): number {
     // Member sorting calls the desktop tool"s typed class overload (no inheritance ordering).
     const compareParents = (a: ClassDescriptor, b: ClassDescriptor) =>
-        Number(hidden(a)) - Number(hidden(b)) || ordinal(a.Name, b.Name);
+        Number(isHidden(a)) - Number(isHidden(b)) || ordinal(a.Name, b.Name);
 
     if (a.DescriptorType === "Class" && b.DescriptorType === "Class" && a.SortIndex !== b.SortIndex)
         return a.SortIndex - b.SortIndex;
@@ -661,8 +683,8 @@ export function compareDescriptors(a: Descriptor, b: Descriptor): number {
             : a.Value - b.Value;
     
     if (a.DescriptorType === "Property" && b.DescriptorType === "Property") {
-        if (hidden(a) !== hidden(b))
-            return hidden(a) ? 1 : -1;
+        if (isHidden(a) !== isHidden(b))
+            return isHidden(a) ? 1 : -1;
 
         if (a.Parent !== b.Parent)
             return compareParents(a.Parent, b.Parent);
@@ -684,8 +706,8 @@ export function compareDescriptors(a: Descriptor, b: Descriptor): number {
     if (typePriorityA && typePriorityB && typePriorityA !== typePriorityB)
         return typePriorityA - typePriorityB;
 
-    let hiddenA = hidden(a);
-    let hiddenB = hidden(b);
+    let hiddenA = isHidden(a);
+    let hiddenB = isHidden(b);
 
     if (hiddenA !== hiddenB)
         return hiddenA ? 1 : -1;

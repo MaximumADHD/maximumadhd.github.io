@@ -12,6 +12,7 @@ const LIVE_GROUP = "production";
 export const DUMP_FILE = "API-Dump.json";
 export const FULL_DUMP_FILE = "Full-API-Dump.json";
 export const V2_DUMP_FILE = "API-Dump-2.json";
+export const REFLECTION_FILE = "ReflectionMetadata.xml";
 
 // local: app/public/archives, archive: RobloxAPI/build-archive, live: version history + Roblox's CDN.
 export type BuildSource = "local" | "archive" | "live";
@@ -33,8 +34,11 @@ export interface BuildHistoryEntry {
     build: BuildRecord,
     // The build this one is diffed against, or null if it starts its lineage.
     previous: BuildRecord | null,
+    // An earlier compatible comparison ending at the same build as the start of this lineage.
+    bridge: { previous: BuildRecord, build: BuildRecord } | null,
     // The year the build is listed under. Undated builds inherit it from the closest older dated build.
     year: number | null,
+    isLatestPatch: boolean,
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -154,6 +158,11 @@ function compareVersions(a: string, b: string): number {
     return 0;
 }
 
+function releaseKey(build: BuildRecord): string {
+    const match = /^(\d+\.\d+\.\d+)\.\d+$/.exec(build.Version);
+    return match ? match[1] : build.GUID;
+}
+
 // Undated builds sort right after the newest dated build with a lower version, so they stay in release order.
 function computeSortTimes(records: BuildRecord[]): Map<BuildRecord, number> {
     const times = new Map<BuildRecord, number>();
@@ -215,15 +224,55 @@ export async function fetchBuildHistory(): Promise<BuildHistoryEntry[]> {
     for (const lineage of [...lineages].reverse())
         lineage.forEach(record => listed.set(record.GUID, record));
 
+    const latestPatches = new Map<string, BuildRecord>();
+
+    for (const build of [...listed.values()].sort(byTime)) {
+        const key = releaseKey(build);
+        const latest = latestPatches.get(key);
+
+        if (!latest || compareVersions(build.Version, latest.Version) >= 0)
+            latestPatches.set(key, build);
+    }
+
+    const visibleGuids = new Set([...latestPatches.values()].map(build => build.GUID));
+
     return [...listed.values()]
         .sort(byTime)
         .map(build => {
             const time = times.get(build)!;
+            let previous = previousOf.get(build) ?? null;
+            let firstHidden: BuildRecord | null = null;
+
+            while (previous && !visibleGuids.has(previous.GUID)) {
+                firstHidden = previous;
+                previous = previousOf.get(previous) ?? null;
+            }
+
+            let bridge: BuildHistoryEntry["bridge"] = null;
+            const overlap = !previous && firstHidden ? listed.get(firstHidden.GUID) : undefined;
+
+            if (overlap && overlap !== firstHidden) {
+                let earlier = previousOf.get(overlap) ?? null;
+                let firstEarlier: BuildRecord | null = null;
+
+                while (earlier && !visibleGuids.has(earlier.GUID)) {
+                    firstEarlier = earlier;
+                    earlier = previousOf.get(earlier) ?? null;
+                }
+
+                const baseline = earlier ?? firstEarlier;
+
+                if (baseline)
+                    bridge = { previous: baseline, build: overlap };
+            }
 
             return {
                 build,
-                previous: previousOf.get(build) ?? null,
+                // If this lineage starts with hidden patches, its earliest build is still a valid comparison baseline.
+                previous: previous ?? firstHidden,
+                bridge,
                 year: Number.isFinite(time) ? new Date(time).getFullYear() : null,
+                isLatestPatch: visibleGuids.has(build.GUID),
             };
         });
 }
@@ -251,8 +300,9 @@ export async function fetchBuildDump(build: BuildRecord, preferFull: boolean): P
         for (const file of preferFull ? [FULL_DUMP_FILE, DUMP_FILE] : [DUMP_FILE]) {
             const response = await fetchIfOk(`${ARCHIVE_ROOT_URL}/data/${build.Group}/builds/${build.GUID}/${file}`);
 
-            if (response)
+            if (response) {
                 return { response, full: file === FULL_DUMP_FILE };
+            }
         }
     }
 
@@ -262,8 +312,9 @@ export async function fetchBuildDump(build: BuildRecord, preferFull: boolean): P
     for (const file of cdnFiles) {
         const response = await fetchIfOk(`${CDN_ROOT_URL}/${build.GUID}-${file}`);
 
-        if (response)
+        if (response) {
             return { response, full: file === FULL_DUMP_FILE };
+        }
     }
 
     // Neither exists, so return the failed request for its status.
@@ -278,9 +329,63 @@ export async function fetchBuildDumpV2(build: BuildRecord): Promise<Response | n
     if (build.Source === "archive") {
         const response = await fetchIfOk(`${ARCHIVE_ROOT_URL}/data/${build.Group}/builds/${build.GUID}/${V2_DUMP_FILE}`);
 
+        if (response) {
+            return response;
+        }
+    }
+
+    return await fetchIfOk(`${CDN_ROOT_URL}/${build.GUID}-${V2_DUMP_FILE}`);
+}
+
+// Retrieve defaults without changing which APIs are included in a partial-dump comparison.
+export async function fetchFullBuildDump(build: BuildRecord): Promise<Response | null> {
+    if (build.Source === "local")
+        return null;
+
+    const fetchOptional = async (url: string, cdn: boolean): Promise<Response | null> => {
+        let response: Response;
+
+        try {
+            response = await fetch(url);
+        } catch (error) {
+            console.warn(`Could not load ${FULL_DUMP_FILE} for ${build.GUID}:`, error);
+            return null;
+        }
+
+        if (response.status === 404 || (cdn && response.status === 403))
+            return null;
+        if (!response.ok) {
+            console.warn(`Could not load ${FULL_DUMP_FILE} for ${build.GUID}: HTTP ${response.status} for ${url}`);
+            return null;
+        }
+
+        return response;
+    };
+
+    if (build.Source === "archive") {
+        const response = await fetchOptional(`${ARCHIVE_ROOT_URL}/data/${build.Group}/builds/${build.GUID}/${FULL_DUMP_FILE}`, false);
+
         if (response)
             return response;
     }
 
-    return await fetchIfOk(`${CDN_ROOT_URL}/${build.GUID}-${V2_DUMP_FILE}`);
+    return await fetchOptional(`${CDN_ROOT_URL}/${build.GUID}-${FULL_DUMP_FILE}`, true);
+}
+
+export async function fetchReflectionMetadata(build: BuildRecord): Promise<Response | null> {
+    // The CDN returns 403 for missing files, so it cannot reliably distinguish absent metadata.
+    if (build.Source === "live")
+        return null;
+
+    const url = build.Source === "local"
+        ? `${LOCAL_ARCHIVE_URL}/${build.Group}/builds/${build.GUID}/${REFLECTION_FILE}`
+        : `${ARCHIVE_ROOT_URL}/data/${build.Group}/builds/${build.GUID}/${REFLECTION_FILE}`;
+    const response = await fetch(url);
+
+    if (response.status === 404)
+        return null;
+    if (!response.ok)
+        throw new Error(`Could not download ${REFLECTION_FILE} for ${build.GUID} (HTTP ${response.status}).`);
+
+    return response;
 }

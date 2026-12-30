@@ -1,4 +1,5 @@
-import { DUMP_FILE, FULL_DUMP_FILE, V2_DUMP_FILE, fetchBuildDump, fetchBuildDumpV2 } from './buildArchives';
+import { DUMP_FILE, FULL_DUMP_FILE, V2_DUMP_FILE, fetchBuildDump, fetchBuildDumpV2, fetchFullBuildDump, fetchReflectionMetadata } from './buildArchives';
+import { parseReflectionMetadata } from './rmd';
 import type { BuildRecord } from './buildArchives';
 import type { Database } from './apiDumpV1';
 import type { Diff } from './differ';
@@ -25,6 +26,19 @@ async function fetchDumpV2(build: BuildRecord): Promise<File | null> {
     return response && new File([await response.blob()], `${build.GUID}-${V2_DUMP_FILE}`);
 }
 
+async function fetchDefaults(build: BuildRecord, dump: FetchedDump): Promise<File | null> {
+    if (dump.full)
+        return null;
+
+    const response = await fetchFullBuildDump(build);
+    return response && new File([await response.blob()], `${build.GUID}-${FULL_DUMP_FILE}`);
+}
+
+async function fetchReflection(build: BuildRecord) {
+    const response = await fetchReflectionMetadata(build);
+    return response ? parseReflectionMetadata(await response.text()) : null;
+}
+
 function runWorker<Response>(worker: Worker, message: unknown): Promise<Response> {
     return new Promise<Response>((resolve, reject) => {
         worker.onmessage = (event: MessageEvent<Response>) => resolve(event.data);
@@ -37,11 +51,13 @@ function runWorker<Response>(worker: Worker, message: unknown): Promise<Response
 export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord): Promise<Diff[]> {
     const preferFull = oldBuild.Source === 'live' || newBuild.Source === 'live';
 
-    let [oldDump, newDump, oldV2File, newV2File] = await Promise.all([
+    let [oldDump, newDump, oldV2File, newV2File, oldReflection, newReflection] = await Promise.all([
         fetchDump(oldBuild, preferFull),
         fetchDump(newBuild, preferFull),
         fetchDumpV2(oldBuild),
         fetchDumpV2(newBuild),
+        fetchReflection(oldBuild),
+        fetchReflection(newBuild),
     ]);
 
     // A full dump compared against a partial one reports omitted non-public APIs as removals,
@@ -62,10 +78,14 @@ export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord
 
     const oldFile = oldDump.file;
     const newFile = newDump.file;
+    const [oldFullFile, newFullFile] = await Promise.all([
+        fetchDefaults(oldBuild, oldDump),
+        fetchDefaults(newBuild, newDump),
+    ]);
 
     const response = await runWorker<CompareResponse>(
         new Worker(new URL('./Workers/compare.worker.ts', import.meta.url), { type: 'module' }),
-        { oldFile, newFile, oldV2File, newV2File },
+        { oldFile, newFile, oldV2File, newV2File, oldFullFile, newFullFile, oldReflection, newReflection },
     );
 
     if (!response.ok)
@@ -75,11 +95,11 @@ export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord
 }
 
 export async function parseBuild(build: BuildRecord): Promise<Database> {
-    const [{ file }, v2File] = await Promise.all([fetchDump(build), fetchDumpV2(build)]);
+    const [{ file }, v2File, reflection] = await Promise.all([fetchDump(build), fetchDumpV2(build), fetchReflection(build)]);
 
     const response = await runWorker<DumpResponse>(
         new Worker(new URL('./Workers/dump.worker.ts', import.meta.url), { type: 'module' }),
-        { file, v2File },
+        { file, v2File, reflection },
     );
 
     if (!response.ok)

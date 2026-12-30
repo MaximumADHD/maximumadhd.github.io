@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { hidden, isMember } from "../apiDumpV1";
+import { isHidden, isMember } from "../apiDumpV1";
 import { enumItemDocsKey, memberDocsKey, parameterDocsKey } from "../creatorDocs";
 
 import type {
@@ -298,7 +298,7 @@ export function DescriptorView({
     keepDim = false,
     detailed = false,
 }: DescriptorViewProps): ReactNode {
-    return <span className={`${desc.DescriptorType}${keepDim && hidden(desc) ? " dim" : ""}`}>
+    return <span className={`${desc.DescriptorType}${keepDim && isHidden(desc) ? " dim" : ""}`}>
         {descriptorTokens(desc, detailed).map((token, i) => {
             let content: ReactNode;
             
@@ -314,7 +314,8 @@ export function DescriptorView({
                     const className = token.Name === "symbol" ? "symbol" : undefined;
 
                     content = token.Url !== undefined ? (
-                        <TooltipAnchor className={className} description={description} href={token.Url}>
+                        <TooltipAnchor className={className} description={description} href={token.Url}
+                            reflectionSummary={token.Name === "Name" ? desc.ReflectionSummary : undefined}>
                             {token.Value}
                         </TooltipAnchor>
                     ) : (

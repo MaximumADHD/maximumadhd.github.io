@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { animated, useSpring } from "@react-spring/web";
 import { DescriptorView } from "./DescriptorViews";
 import { descriptorText } from "../format";
-import { compareDescriptors, hidden } from "../apiDumpV1";
+import { compareDescriptors, isHidden } from "../apiDumpV1";
 import type { SpringRef } from "@react-spring/web";
 import type { ReactNode, RefObject } from "react";
 
@@ -167,7 +167,7 @@ const ClassView = memo(function ({ desc, showHidden }: DumpBlockProps<ClassDescr
     const [ref, rich] = useNearViewport();
 
     const members = desc.Members
-        .filter(member => showHidden || !hidden(member))
+        .filter(member => showHidden || !isHidden(member))
         .sort(compareDescriptors);
 
     return <div ref={ref} className="Class" style={{ containIntrinsicSize: `auto ${(members.length + 1) * ROW_HEIGHT}px` }}>
@@ -185,7 +185,7 @@ const EnumView = memo(function ({ desc, showHidden }: DumpBlockProps<EnumDescrip
     const [ref, rich] = useNearViewport();
 
     const items = desc.Items
-        .filter(item => showHidden || !hidden(item));
+        .filter(item => showHidden || !isHidden(item));
 
     return <div ref={ref} className="Enum" style={{ containIntrinsicSize: `auto ${(items.length + 1) * ROW_HEIGHT}px` }}>
         {rich ? <>
@@ -234,7 +234,7 @@ export function DumpView({ database }: DumpViewProps): ReactNode {
     const blocks = useMemo<DumpBlock[]>(() => [
         ...[...database.Classes.values()]
             .filter(desc => desc.Name != "<<<ROOT>>>")
-            .filter(desc => showHidden || !hidden(desc))
+            .filter(desc => showHidden || !isHidden(desc))
             .sort(compareDescriptors)
             .map(desc => ({
                 Type: "class",
@@ -242,7 +242,7 @@ export function DumpView({ database }: DumpViewProps): ReactNode {
             }) as const),
 
         ...[...database.Enums.values()]
-            .filter(desc => showHidden || !hidden(desc))
+            .filter(desc => showHidden || !isHidden(desc))
             .map(desc => ({
                 Type: "enum",
                 Descriptor: desc,

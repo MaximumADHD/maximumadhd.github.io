@@ -1,5 +1,97 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchBuildDump, parseDeployHistory } from '../buildArchives';
+import { fetchBuildDump, fetchBuildHistory, fetchFullBuildDump, parseDeployHistory } from '../buildArchives';
+
+describe('fetchBuildHistory', () => {
+    it('uses the earliest hidden patch when a lineage starts within a release', async () => {
+        const older = { GUID: 'version-older', Version: '0.45.0.316', Date: '2011-08-31T18:33:16Z' };
+        const overlap = { GUID: 'version-87de5333d4254860', Version: '0.47.0.380', Date: '2011-10-22T07:37:05Z' };
+        const intermediate = { GUID: 'version-intermediate', Version: '0.47.0.385', Date: '2011-10-28T00:00:00Z' };
+        const latest = { GUID: 'version-55bff205328042f4', Version: '0.47.0.391', Date: '2011-11-03T02:03:45Z' };
+        const next = { GUID: 'version-next', Version: '0.48.0.416', Date: '2011-11-16T01:49:43Z' };
+
+        vi.stubGlobal('fetch', async (url: string) => {
+            if (url.endsWith('/archives/groups.json'))
+                return Response.json(['retro']);
+            if (url.endsWith('/archives/retro/metadata.json'))
+                return Response.json({ Builds: [older, overlap] });
+            if (url.endsWith('/data/groups.json'))
+                return Response.json(['legacy']);
+            if (url.endsWith('/data/legacy/metadata.json'))
+                return Response.json({ Builds: [overlap, intermediate, latest, next] });
+            if (url.endsWith('/version-history.json'))
+                return Response.json({});
+            throw new Error(`Unexpected URL: ${url}`);
+        });
+
+        try {
+            const history = await fetchBuildHistory();
+            const byGuid = new Map(history.map(entry => [entry.build.GUID, entry]));
+
+            expect(byGuid.get(overlap.GUID)?.isLatestPatch).toBe(false);
+            expect(byGuid.get(intermediate.GUID)?.isLatestPatch).toBe(false);
+            expect(byGuid.get(latest.GUID)?.isLatestPatch).toBe(true);
+            expect(byGuid.get(latest.GUID)?.previous).toMatchObject({
+                GUID: overlap.GUID, Source: 'archive', Group: 'legacy',
+            });
+            expect(byGuid.get(latest.GUID)?.bridge).toMatchObject({
+                previous: { GUID: older.GUID, Source: 'local', Group: 'retro' },
+                build: { GUID: overlap.GUID, Source: 'local', Group: 'retro' },
+            });
+            expect(byGuid.get(next.GUID)?.previous?.GUID).toBe(latest.GUID);
+            expect(byGuid.get(next.GUID)?.bridge).toBeNull();
+            expect(byGuid.get(older.GUID)?.previous).toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('lists the latest patch of each release and compares against the previous listed build in its lineage', async () => {
+        const older = { GUID: 'version-older', Version: '0.9.1.0', Date: '2024-12-01T00:00:00Z' };
+        const overlap = { GUID: 'version-overlap', Version: '0.10.0.1', Date: '2024-12-02T00:00:00Z' };
+        const latestPatch = { GUID: 'version-latest-patch', Version: '0.10.0.10', Date: '2024-12-03T00:00:00Z' };
+        const olderPatch = { GUID: 'version-older-patch', Version: '0.10.0.9', Date: '2025-01-01T00:00:00Z' };
+        const next = { GUID: 'version-next', Version: '0.11.0.1', Date: '2025-01-02T00:00:00Z' };
+        const separate = { GUID: 'version-separate', Version: '0.8.2.0', Date: '2024-11-01T00:00:00Z' };
+
+        vi.stubGlobal('fetch', async (url: string) => {
+            let data: unknown;
+
+            if (url.endsWith('/archives/groups.json'))
+                data = ['retro', 'other'];
+            else if (url.endsWith('/archives/retro/metadata.json'))
+                data = { Builds: [older, overlap] };
+            else if (url.endsWith('/archives/other/metadata.json'))
+                data = { Builds: [separate] };
+            else if (url.endsWith('/data/groups.json'))
+                data = ['production'];
+            else if (url.endsWith('/data/production/metadata.json'))
+                data = { Builds: [older, overlap, latestPatch, olderPatch, next] };
+            else if (url.endsWith('/version-history.json'))
+                data = {};
+            else
+                throw new Error(`Unexpected URL: ${url}`);
+
+            return Response.json(data);
+        });
+
+        try {
+            const history = await fetchBuildHistory();
+            const byGuid = new Map(history.map(entry => [entry.build.GUID, entry]));
+
+            expect(history.filter(entry => entry.isLatestPatch).map(entry => entry.build.GUID)).toEqual([
+                separate.GUID, older.GUID, latestPatch.GUID, next.GUID,
+            ]);
+            expect(byGuid.get(overlap.GUID)?.isLatestPatch).toBe(false);
+            expect(byGuid.get(olderPatch.GUID)?.isLatestPatch).toBe(false);
+            expect(byGuid.get(latestPatch.GUID)?.year).toBe(2024);
+            expect(byGuid.get(latestPatch.GUID)?.previous).toMatchObject({ GUID: older.GUID, Source: 'archive' });
+            expect(byGuid.get(next.GUID)?.previous?.GUID).toBe(latestPatch.GUID);
+            expect(byGuid.get(separate.GUID)?.previous).toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
 
 describe('fetchBuildDump', () => {
     it('falls back to the partial CDN dump when the full one is missing', async () => {
@@ -18,6 +110,28 @@ describe('fetchBuildDump', () => {
         expect(requested.at(-1)).toBe('https://setup.rbxcdn.com/version-abc-API-Dump.json');
 
         vi.unstubAllGlobals();
+    });
+});
+
+describe('fetchFullBuildDump', () => {
+    it('retrieves only a full dump, falling back from the archive to the CDN', async () => {
+        const requested: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => {
+            requested.push(url);
+            return new Response('{}', { status: url.includes('raw.githubusercontent.com') ? 404 : 200 });
+        });
+
+        try {
+            const build = { GUID: 'version-abc', Group: 'production', Version: '0.751.0.1', Source: 'archive' as const };
+            expect((await fetchFullBuildDump(build))?.ok).toBe(true);
+            expect(requested).toHaveLength(2);
+            expect(requested[0]).toContain('/builds/version-abc/Full-API-Dump.json');
+            expect(requested[1]).toBe('https://setup.rbxcdn.com/version-abc-Full-API-Dump.json');
+            expect(await fetchFullBuildDump({ ...build, Source: 'local' })).toBeNull();
+            expect(requested).toHaveLength(2);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
 

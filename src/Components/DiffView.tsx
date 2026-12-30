@@ -75,8 +75,20 @@ function ValueView({ Target: target, Previous: previous, DocsKey: docsKey }: Val
         case "string": {
             return <Tooltip className="String" text={inQuotes(target.Value)} />;
         }
+        case "Default": {
+            return <span className="String">{JSON.stringify(target.Value)}</span>;
+        }
         case "number": {
-            return <span className="Int32">{target.Value}</span>;
+            return <span className="Int32">{String(target.Value)}</span>;
+        }
+        case "boolean": {
+            return <span className="boolean">{String(target.Value)}</span>;
+        }
+        case "Enum": {
+            return <span className="Type">Enum.{target.EnumName}.{target.Value}</span>;
+        }
+        case "nil": {
+            return <span className="Type">nil</span>;
         }
     }
 }
