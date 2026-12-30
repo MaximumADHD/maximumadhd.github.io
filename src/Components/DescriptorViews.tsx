@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { isHidden, isMember } from "../apiDumpV1";
+import { isDeprecatedMember, isHidden, isMember } from "../apiDumpV1";
 import { enumItemDocsKey, memberDocsKey, parameterDocsKey } from "../creatorDocs";
 
 import type {
@@ -298,7 +298,7 @@ export function DescriptorView({
     keepDim = false,
     detailed = false,
 }: DescriptorViewProps): ReactNode {
-    return <span className={`${desc.DescriptorType}${keepDim && isHidden(desc) ? " dim" : ""}`}>
+    return <span className={`${desc.DescriptorType}${keepDim && isHidden(desc) ? " dim" : ""}${isDeprecatedMember(desc) ? " deprecated" : ""}`}>
         {descriptorTokens(desc, detailed).map((token, i) => {
             let content: ReactNode;
             

@@ -153,14 +153,17 @@ export function capabilitiesText(caps: Capabilities, displayUndefined = false) {
 }
 
 export function threadSafetyText(safety: string, type?: DescriptorType) {
-    if (safety === "Unknown")
-        return "";
+    if (type !== undefined) {
+        if (safety === "Unknown")
+            return "";
 
-    let isProperty = (type === "Property");
-    let isUnsafe = (safety === "Unsafe");
+        const isProperty = (type === "Property");
+        const isUnsafe = (safety === "Unsafe");
 
-    if (isProperty !== isUnsafe)
-        return "";
+        if (isProperty !== isUnsafe) {
+            return "";
+        }
+    }
 
     return `{🧬${safety}}`;
 }
@@ -207,6 +210,8 @@ export type Value =
     | TypeValue<"boolean", boolean>
     | TypeValue<"Enum", string> & { EnumName: string }
     | TypeValue<"nil", null>
+    | TypeValue<"Content", string | null>
+    | TypeValue<"Color3", [number, number, number]> & { ShowComponents?: boolean }
     | TypeValue<"Serialization", string>
     | TypeValue<"ReadWrite", PropertySecurity>
     | TypeValue<"Security", SecurityType> & { Prefix: string }
@@ -220,6 +225,46 @@ export type Value =
 const NUMBER_TYPES = new Set(["int", "int64", "float", "double", "number"]);
 const INTEGER_TYPES = new Set(["int", "int64"]);
 const NUMERIC_DEFAULT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+export function color3Hex(channels: readonly number[]): string {
+    return "#" + channels.map(channel => Math.round(channel * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function contentDefault(value: string): Value | null {
+    const match = /^\s*<Content(?:\s+name=(?:"[^"]*"|'[^']*'))?\s*>\s*(?:<uri>([^<]*)<\/uri>|<null\s*\/>|<null>\s*<\/null>)\s*<\/Content>\s*$/.exec(value);
+
+    if (!match)
+        return null;
+
+    if (match[1] === undefined)
+        return { Type: "Content", Value: null };
+
+    const text = match[1];
+    if (/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/.test(text))
+        return null;
+
+    const entities: Record<string, string> = {
+        amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+    };
+    let valid = true;
+    const uri = text.replace(/&([^;]+);/g, (entity, name: string) => {
+        if (name in entities)
+            return entities[name];
+
+        const code = name.startsWith("#x")
+            ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10);
+        if (!Number.isInteger(code) || !(code === 9 || code === 10 || code === 13
+            || (code >= 0x20 && code <= 0xD7FF) || (code >= 0xE000 && code <= 0xFFFD)
+            || (code >= 0x10000 && code <= 0x10FFFF))) {
+            valid = false;
+            return entity;
+        }
+
+        return String.fromCodePoint(code);
+    });
+
+    return valid ? { Type: "Content", Value: uri } : null;
+}
 
 export function propertyDefaultValue(value: string, type: LuauType): Value {
     const name = absoluteName(type);
@@ -249,6 +294,19 @@ export function propertyDefaultValue(value: string, type: LuauType): Value {
         return { Type: "Enum", EnumName: name, Value: value };
     } else if (type.Category === "Class" && value === "nullptr") {
         return { Type: "nil", Value: null };
+    } else if (type.Category === "DataType" && name === "Content") {
+        const content = contentDefault(value);
+        if (content)
+            return content;
+    } else if (type.Category === "DataType" && name === "Color3") {
+        const parts = value.split(",").map(part => part.trim());
+        if (parts.length === 3 && parts.every(part => NUMERIC_DEFAULT.test(part))) {
+            const [red, green, blue] = parts.map(Number);
+            if ([red, green, blue].every(channel => Number.isFinite(channel) && channel >= 0 && channel <= 1))
+                return { Type: "Color3", Value: [red, green, blue] };
+        }
+
+        console.warn("Cannot render Color3 default as hex:", value);
     }
 
     return { Type: "Default", Value: value };
@@ -264,6 +322,13 @@ export function valueText(target: Value) {
         }
         case "nil": {
             return "nil";
+        }
+        case "Content": {
+            return target.Value === null ? "Content.none" : `Content.fromUri(${JSON.stringify(target.Value)})`;
+        }
+        case "Color3": {
+            const hex = color3Hex(target.Value);
+            return target.ShowComponents ? `${hex} (${target.Value.join(", ")})` : hex;
         }
         case "SimulationAccess": {
             return simulationAccessText(target.Value, true);

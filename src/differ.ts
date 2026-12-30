@@ -32,6 +32,10 @@ const DIFF_ORDER = {
     Renamed: 0,
 };
 
+const ENTROPIC_PROPERTIES = [
+    "NetworkSettings.EmulatedTotalMemoryInMB"
+]
+
 export type DiffType = keyof typeof DIFF_ORDER;
 
 type IContext<T, V> = {
@@ -141,8 +145,17 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
         from: Value,
         to: Value,
     ): void => {
-        if (valueText(from) === valueText(to)) 
+        if (from.Type === "Color3" && to.Type === "Color3") {
+            if (from.Value.every((channel, i) => channel === to.Value[i]))
+                return;
+
+            if (valueText(from) === valueText(to)) {
+                from.ShowComponents = true;
+                to.ShowComponents = true;
+            }
+        } else if (valueText(from) === valueText(to)) {
             return;
+        }
 
         const diff = record("Changed", target, false, field);
         diff.From.push(from);
@@ -196,7 +209,7 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
 
             const signature = `Tag${tags.length > 1 ? "s" : ""} ${tagsText(tags)}`;
 
-            const diff = flagDescriptor(
+            const diff = record(
                 type, target, false,
                 `${signature} ${type === "Added" ? "to" : "from"}`,
             );
@@ -326,6 +339,23 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
             if (oldMember.DescriptorType !== newMember.DescriptorType)
                 continue;
 
+            if (oldMember.Capabilities !== newMember.Capabilities)
+                changed(
+                    newMember,
+                    "capabilities",
+                    { Type: "Capabilities", Value: oldMember.Capabilities },
+                    { Type: "Capabilities", Value: newMember.Capabilities },
+                );
+            
+            if (oldMember.SimulationAccess !== newMember.SimulationAccess)
+                changed(
+                    newMember, "simulation access",
+                    { Type: "SimulationAccess", Value: !!oldMember.SimulationAccess },
+                    { Type: "SimulationAccess", Value: !!newMember.SimulationAccess },
+                );
+            
+            mergeTags(classTags, recordTagChanges(newMember, oldMember.Tags, newMember.Tags));
+
             if (oldMember.ThreadSafety !== "Unknown")
                 changed(
                     newMember,
@@ -333,23 +363,6 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                     { Type: "ThreadSafety", Value: oldMember.ThreadSafety },
                     { Type: "ThreadSafety", Value: newMember.ThreadSafety },
                 );
-
-            if (oldMember.SimulationAccess !== null && newMember.SimulationAccess !== null)
-                changed(
-                    newMember,
-                    "simulation access",
-                    { Type: "SimulationAccess", Value: oldMember.SimulationAccess },
-                    { Type: "SimulationAccess", Value: newMember.SimulationAccess },
-                );
-            
-            mergeTags(classTags, recordTagChanges(newMember, oldMember.Tags, newMember.Tags));
-
-            changed(
-                newMember,
-                "capabilities",
-                { Type: "Capabilities", Value: oldMember.Capabilities },
-                { Type: "Capabilities", Value: newMember.Capabilities },
-            );
 
             if (oldMember.DescriptorType === "Property" &&
                 newMember.DescriptorType === "Property") {
@@ -383,34 +396,34 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                 }
                 
                 changed(
+                    newMember, "category",
+                    stringValue(oldMember.Category),
+                    stringValue(newMember.Category),
+                );
+                
+                if (oldMember.Default !== null && newMember.Default !== null
+                    && !oldMember.Tags.includes("ReadOnly") && !newMember.Tags.includes("ReadOnly")
+                    && oldMember.Security.Write !== "NotAccessibleSecurity"
+                    && newMember.Security.Write !== "NotAccessibleSecurity"
+                    && !ENTROPIC_PROPERTIES.includes(newMember.Parent.Name + "." + newMember.Name)) {
+                    changed(
+                        newMember, "default value",
+                        propertyDefaultValue(oldMember.Default, oldMember.ValueType),
+                        propertyDefaultValue(newMember.Default, newMember.ValueType),
+                    );
+                }
+
+                changed(
                     newMember, "serialization",
                     { Type: "Serialization", Value: serializationText(oldMember.Serialization, true) },
                     { Type: "Serialization", Value: serializationText(newMember.Serialization, true) },
                 );
 
                 changed(
-                    newMember, "value-type",
+                    newMember, "value type",
                     { Type: "Type", Value: oldMember.ValueType },
                     { Type: "Type", Value: newMember.ValueType },
                 );
-
-                changed(
-                    newMember, "category",
-                    stringValue(oldMember.Category),
-                    stringValue(newMember.Category),
-                );
-
-                if (oldMember.Default !== null && newMember.Default !== null
-                    && !oldMember.Tags.includes("ReadOnly") && !newMember.Tags.includes("ReadOnly")
-                    && oldMember.Security.Write !== "NotAccessibleSecurity"
-                    && newMember.Security.Write !== "NotAccessibleSecurity"
-                    // This default depends on the machine used to produce the dump.
-                    && !(newMember.Parent.Name === "NetworkSettings" && newMember.Name === "EmulatedTotalMemoryInMb"))
-                    changed(
-                        newMember, "default value",
-                        propertyDefaultValue(oldMember.Default, oldMember.ValueType),
-                        propertyDefaultValue(newMember.Default, newMember.ValueType),
-                    );
             } else if ("Parameters" in oldMember && "Parameters" in newMember) {
                 changed(
                     newMember, "security",
@@ -434,14 +447,6 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                         
                         { Type: "Type", Value: oldMember.ReturnType },
                         { Type: "Type", Value: newMember.ReturnType },
-                    );
-                }
-
-                if ("SimulationAccess" in oldMember && "SimulationAccess" in newMember) {
-                    changed(
-                        newMember, "simulation access",
-                        { Type: "SimulationAccess", Value: !!oldMember.SimulationAccess },
-                        { Type: "SimulationAccess", Value: !!newMember.SimulationAccess },
                     );
                 }
             }
@@ -515,11 +520,17 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
         if (diff.Disposed)
             continue;
 
+        const fields = [diff.Field];
+
         for (const similar of changes.filter(d => d !== diff && d.Target === diff.Target)) {
-            diff.Field = diff.Field.replaceAll(" and ", ", ") + ", and " + similar.Field;
+            fields.push(similar.Field);
             diff.From.push(...similar.From);
             diff.To.push(...similar.To);
             similar.Disposed = true;
+        }
+
+        if (fields.length > 1) {
+            diff.Field = fields.slice(0, -1).join(", ") + (fields.length > 2 ? "," : "") + " and " + fields[fields.length - 1];
         }
     }
 

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { animated, useSpring } from "@react-spring/web";
 import { DescriptorView } from "./DescriptorViews";
 import { descriptorText } from "../format";
-import { compareDescriptors, isHidden } from "../apiDumpV1";
+import { compareDescriptors, isDeprecatedMember, isHidden } from "../apiDumpV1";
 import type { SpringRef } from "@react-spring/web";
 import type { ReactNode, RefObject } from "react";
 
@@ -140,7 +140,7 @@ function useNearViewport(): [RefObject<HTMLDivElement | null>, boolean] {
 }
 
 function PlainText({ desc }: DescriptorProps<Descriptor>): ReactNode {
-    var className = desc.DescriptorType;
+    const className = `${desc.DescriptorType}${isDeprecatedMember(desc) ? " deprecated" : ""}`;
     
     return <span className={className}>
         {descriptorText(desc, true)}

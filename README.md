@@ -116,16 +116,20 @@ normalized, and newly added deprecated camelCase members retain their
 - Two builds are only compared when both have the same kind of dump. A full
   dump includes non-public APIs, so comparing it with a public-only dump would
   report them as removed. When one side only has a full dump, the other side is
-  loaded as a full dump too.
+  loaded as a full dump too. A full dump identical to its partial counterpart
+  is treated as partial to avoid reporting unrelated non-public APIs as added.
 - Class security and simulation access only come from v2 dumps. They're only
   compared when both builds have one, so older builds don't show false changes.
+- Legacy-group dumps' old `Content` datatype is interpreted as `ContentId`,
+  distinguishing it from the newer `Content` datatype.
 - Property defaults are compared only when both values are available and the
   property is writable in both builds. Numbers, booleans, enums, and null
-  instance references are shown using their types. V2 defaults take precedence
-  over full-dump defaults when available. Full dumps may be loaded separately
+  instance references are compared using their types; Color3 values are shown as
+  hex colors with swatches. V2 defaults take precedence
+  over full-dump defaults when available; XML-encoded `Content` defaults are
+  shown as URI strings or `null`. Full dumps may be loaded separately
   for defaults without adding their non-public APIs to a partial-dump
-  comparison. The machine-dependent default of
-  `NetworkSettings.EmulatedTotalMemoryInMb` is ignored.
+  comparison.
 - When reflection metadata is present, its summaries are shown instead of current
   creator docs, which can describe a different version; entries without a
   reflection summary do not fall back to those current docs. Deprecation tags

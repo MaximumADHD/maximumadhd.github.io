@@ -80,7 +80,7 @@ span.LegacyName {
 
 span.WhatChanged {
 	font-style: italic;
-	font-weight: normal;
+	font-weight: bold;
 }
 
 span.ChangeList::before {
@@ -167,6 +167,15 @@ span.ParamDefault.String {
 	font-weight: normal;
 }
 
+span.ColorSwatch {
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	border: 1px solid #888;
+	margin-right: 0.35em;
+	vertical-align: -0.05em;
+}
+
 *.Int32,
 *.Number,
 *.Value {
@@ -190,15 +199,14 @@ span.ChangeListItem {
 	margin-right: 4px;
 }
 
-.deprecated *,
-.deprecated::after,
-.deprecated::before,
-.deprecated ::after,
-.deprecated ::before {
-	font-style: italic;
-	font-weight: lighter !important;
+.deprecated {
 	text-decoration: line-through;
-	color: #8f8f6f !important;
+}
+
+.deprecated,
+.deprecated *,
+.diff-output .deprecated * {
+	color: #aaa !important;
 }
 
 .notreplicated {

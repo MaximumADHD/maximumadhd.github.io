@@ -3,7 +3,7 @@ import { parseReflectionMetadata } from './rmd';
 import type { BuildRecord } from './buildArchives';
 import type { Database } from './apiDumpV1';
 import type { Diff } from './differ';
-import type { CompareResponse, DumpResponse } from './worker';
+import type { CompareRequest, CompareResponse, DumpResponse } from './worker';
 
 interface FetchedDump {
     file: File;
@@ -19,6 +19,27 @@ async function fetchDump(build: BuildRecord, preferFull: boolean = build.Source 
         throw new Error(`Could not download ${name} for ${build.GUID} (HTTP ${response.status}).`);
 
     return { file: new File([await response.blob()], `${build.GUID}-${name}`), full };
+}
+
+async function fetchPartialDump(build: BuildRecord): Promise<FetchedDump | null> {
+    const { response, full } = await fetchBuildDump(build, false);
+
+    if (response.status === 403 || response.status === 404)
+        return null;
+    if (!response.ok)
+        throw new Error(`Could not download ${DUMP_FILE} for ${build.GUID} (HTTP ${response.status}).`);
+    if (full)
+        return null;
+
+    return { file: new File([await response.blob()], `${build.GUID}-${DUMP_FILE}`), full: false };
+}
+
+async function sameDump(a: FetchedDump, b: FetchedDump): Promise<boolean> {
+    if (a.file.size !== b.file.size)
+        return false;
+
+    const [left, right] = await Promise.all([a.file.text(), b.file.text()]);
+    return left === right;
 }
 
 async function fetchDumpV2(build: BuildRecord): Promise<File | null> {
@@ -69,15 +90,27 @@ export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord
         ]);
     }
 
+    // Some releases publish their partial dump under both filenames. Treat identical copies as partial
+    // so they are not compared against a full dump containing additional non-public members.
+    const [oldPartial, newPartial] = await Promise.all([
+        oldDump.full ? fetchPartialDump(oldBuild) : Promise.resolve(oldDump),
+        newDump.full ? fetchPartialDump(newBuild) : Promise.resolve(newDump),
+    ]);
+
+    if (oldDump.full && oldPartial && await sameDump(oldDump, oldPartial))
+        oldDump = oldPartial;
+    if (newDump.full && newPartial && await sameDump(newDump, newPartial))
+        newDump = newPartial;
+
     if (oldDump.full !== newDump.full) {
-        [oldDump, newDump] = await Promise.all([
-            oldDump.full ? fetchDump(oldBuild, false) : oldDump,
-            newDump.full ? fetchDump(newBuild, false) : newDump,
-        ]);
+        if (oldDump.full && oldPartial)
+            oldDump = oldPartial;
+        if (newDump.full && newPartial)
+            newDump = newPartial;
+        if (oldDump.full !== newDump.full)
+            throw new Error(`Cannot compare full and partial API dumps for ${oldBuild.GUID} and ${newBuild.GUID}.`);
     }
 
-    const oldFile = oldDump.file;
-    const newFile = newDump.file;
     const [oldFullFile, newFullFile] = await Promise.all([
         fetchDefaults(oldBuild, oldDump),
         fetchDefaults(newBuild, newDump),
@@ -85,7 +118,16 @@ export async function compareBuilds(oldBuild: BuildRecord, newBuild: BuildRecord
 
     const response = await runWorker<CompareResponse>(
         new Worker(new URL('./Workers/compare.worker.ts', import.meta.url), { type: 'module' }),
-        { oldFile, newFile, oldV2File, newV2File, oldFullFile, newFullFile, oldReflection, newReflection },
+        {
+            old: {
+                file: oldDump.file, v2File: oldV2File, fullFile: oldFullFile,
+                reflection: oldReflection, legacyContentTypes: oldBuild.Group === 'legacy',
+            },
+            new: {
+                file: newDump.file, v2File: newV2File, fullFile: newFullFile,
+                reflection: newReflection, legacyContentTypes: newBuild.Group === 'legacy',
+            },
+        } satisfies CompareRequest,
     );
 
     if (!response.ok)
@@ -99,7 +141,7 @@ export async function parseBuild(build: BuildRecord): Promise<Database> {
 
     const response = await runWorker<DumpResponse>(
         new Worker(new URL('./Workers/dump.worker.ts', import.meta.url), { type: 'module' }),
-        { file, v2File, reflection },
+        { file, v2File, reflection, legacyContentTypes: build.Group === 'legacy' },
     );
 
     if (!response.ok)

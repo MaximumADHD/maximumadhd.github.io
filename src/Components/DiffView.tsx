@@ -18,6 +18,7 @@ import {
 
 import {
     capabilitiesText,
+    color3Hex,
     readWriteText,
     securityText,
     simulationAccessText,
@@ -72,6 +73,7 @@ function ValueView({ Target: target, Previous: previous, DocsKey: docsKey }: Val
         case "Serialization": {
             return <Tooltip className="Serialization" text={target.Value} />;
         }
+        case "Enum":
         case "string": {
             return <Tooltip className="String" text={inQuotes(target.Value)} />;
         }
@@ -79,16 +81,35 @@ function ValueView({ Target: target, Previous: previous, DocsKey: docsKey }: Val
             return <span className="String">{JSON.stringify(target.Value)}</span>;
         }
         case "number": {
-            return <span className="Int32">{String(target.Value)}</span>;
+            let value = target.Value;
+
+            if (value < 0) {
+                value = -value
+
+                return <>
+                    {symbol("-")}
+                    <span className="Int32">{String(value)}</span>
+                </>
+            }
+
+            return <span className="Int32">{String(value)}</span>
         }
         case "boolean": {
             return <span className="boolean">{String(target.Value)}</span>;
         }
-        case "Enum": {
-            return <span className="Type">Enum.{target.EnumName}.{target.Value}</span>;
-        }
         case "nil": {
             return <span className="Type">nil</span>;
+        }
+        case "Content": {
+            return <span className="String">{JSON.stringify(target.Value)}</span>
+        }
+        case "Color3": {
+            const hex = color3Hex(target.Value);
+            return <span title={`Color3(${target.Value.join(", ")})`}>
+                <span className="ColorSwatch" style={{ backgroundColor: hex }} aria-hidden="true" />
+                <span className="String">{hex}</span>
+                {target.ShowComponents && ` (${target.Value.join(", ")})`}
+            </span>;
         }
     }
 }

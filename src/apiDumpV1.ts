@@ -638,6 +638,10 @@ export function isMember(desc: Descriptor): desc is MemberDescriptor {
     return isMemberType(descType);
 }
 
+export function isDeprecatedMember(desc: Descriptor): boolean {
+    return isMember(desc) && desc.Tags.includes("Deprecated");
+}
+
 export function isHidden(desc: Descriptor): boolean {
     if (desc.Tags.includes("Hidden") || desc.Tags.includes("Deprecated"))
         return true;

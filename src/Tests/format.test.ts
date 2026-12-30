@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { parseDatabase } from '../apiDumpV1';
+import { DiffView } from '../Components/DiffView';
+import { compareDatabases, diffText } from '../differ';
 import { descriptorText } from '../format';
 
 describe('descriptorText', () => {
@@ -21,5 +25,40 @@ describe('descriptorText', () => {
         expect(duplicate.Name).toBe('Close_');
         expect(descriptorText(duplicate)).toBe('Event DataModel.Close');
         expect(descriptorText(other)).toBe('Event DataModel.Shutdown_');
+    });
+});
+
+describe('combined change formatting', () => {
+    it.each([
+        [false, false, 'read permissions and write permissions'],
+        [true, false, 'read permissions, write permissions, and serialization'],
+        [true, true, 'read permissions, write permissions, category, and serialization'],
+    ])('formats multiple fields without duplicate commas', (load, category, expected) => {
+        const database = (newer: boolean) => parseDatabase({
+            Classes: [{
+                Name: 'Decal',
+                Superclass: '<<<ROOT>>>',
+                Members: [{
+                    MemberType: 'Property',
+                    Name: 'LocalizedTextureContent',
+                    Category: newer && category ? 'Behavior' : 'Data',
+                    Security: {
+                        Read: 'RobloxScriptSecurity',
+                        Write: newer ? 'NotAccessibleSecurity' : 'RobloxScriptSecurity',
+                    },
+                    Serialization: { CanSave: false, CanLoad: newer && load },
+                    ValueType: { Category: 'Primitive', Name: 'string' },
+                }],
+            }],
+            Enums: [],
+        });
+
+        const diffs = compareDatabases(database(false), database(true));
+        expect(diffs).toHaveLength(1);
+        expect(diffs[0].Field).toBe(expected);
+        expect(diffs[0].From).toHaveLength(2 + Number(load) + Number(category));
+        expect(diffs[0].To).toHaveLength(diffs[0].From.length);
+        expect(diffText(diffs[0])).toContain(`the ${expected} of Property Decal.LocalizedTextureContent`);
+        expect(renderToStaticMarkup(createElement(DiffView, { diffs }))).toContain(expected);
     });
 });
