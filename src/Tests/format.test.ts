@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { parseDatabase } from '../apiDumpV1';
+import { parseDatabase, type FunctionDescriptor } from '../apiDumpV1';
 import { DiffView } from '../Components/DiffView';
 import { compareDatabases, diffText } from '../differ';
 import { descriptorText } from '../format';
@@ -25,6 +25,25 @@ describe('descriptorText', () => {
         expect(duplicate.Name).toBe('Close_');
         expect(descriptorText(duplicate)).toBe('Event DataModel.Close');
         expect(descriptorText(other)).toBe('Event DataModel.Shutdown_');
+    });
+
+    it('accepts unnamed parameters from API dumps', () => {
+        const database = parseDatabase({
+            Classes: [{
+                Name: 'DataModel',
+                Superclass: '<<<ROOT>>>',
+                Members: [{
+                    MemberType: 'Function',
+                    Name: 'Ping',
+                    Parameters: [{ Name: '', Type: { Name: 'string', Category: 'Primitive' } }],
+                    ReturnType: { Name: 'void', Category: 'Primitive' },
+                }],
+            }],
+            Enums: [],
+        });
+
+        const fn = database.Classes.get('DataModel')!.Members[0] as FunctionDescriptor;
+        expect(fn.Parameters[0].Name).toBe('');
     });
 });
 
