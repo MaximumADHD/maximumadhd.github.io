@@ -121,9 +121,10 @@ normalized, and newly added deprecated camelCase members retain their
   compared when both builds have one, so older builds don't show false changes.
 - Property defaults are compared only when both values are available and the
   property is writable in both builds. Numbers, booleans, enums, and null
-  instance references are shown using their types. Full dumps may be loaded
-  separately for defaults without adding their non-public APIs to a
-  partial-dump comparison. The machine-dependent default of
+  instance references are shown using their types. V2 defaults take precedence
+  over full-dump defaults when available. Full dumps may be loaded separately
+  for defaults without adding their non-public APIs to a partial-dump
+  comparison. The machine-dependent default of
   `NetworkSettings.EmulatedTotalMemoryInMb` is ignored.
 - When reflection metadata is present, its summaries are shown instead of current
   creator docs, which can describe a different version; entries without a

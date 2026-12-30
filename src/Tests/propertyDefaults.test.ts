@@ -29,7 +29,7 @@ function dump(defaultValue?: string, extra = false) {
     };
 }
 
-function withV2(defaultValue: string, fullDefault?: string) {
+function withV2(defaultValue?: string, fullDefault?: string) {
     const database = parseDatabase(dump(fullDefault));
     enrichDatabase(database, {
         classes: [{
@@ -192,12 +192,37 @@ describe('property default diffs', () => {
         expect(compareDatabases(withV2('same'), parseDatabase(dump('same')))).toEqual([]);
     });
 
-    it('ignores absent or unavailable defaults, but uses v2 when a full-dump value is unavailable', () => {
+    it('prefers available v2 defaults and falls back to full-dump defaults', () => {
         const unavailable = '__api_dump_class_not_creatable__';
         expect(compareDatabases(parseDatabase(dump()), withV2('value'))).toEqual([]);
         expect(compareDatabases(parseDatabase(dump(unavailable)), withV2('value'))).toEqual([]);
         expect(compareDatabases(withV2('value', unavailable), parseDatabase(dump('value')))).toEqual([]);
-        expect(compareDatabases(withV2('v2', 'full'), parseDatabase(dump('full')))).toEqual([]);
+        expect(compareDatabases(withV2('v2', 'full'), parseDatabase(dump('v2')))).toEqual([]);
+        expect(compareDatabases(withV2('', 'full'), parseDatabase(dump('')))).toEqual([]);
+        expect(compareDatabases(withV2(undefined, 'full'), parseDatabase(dump('full')))).toEqual([]);
+        expect(compareDatabases(withV2(unavailable, 'full'), parseDatabase(dump('full')))).toEqual([]);
+    });
+
+    it('uses v2 defaults over separately loaded full dumps in comparisons', async () => {
+        const v2 = (defaultValue: string) => ({
+            classes: [{
+                name: 'Part',
+                members: [{ name: 'Name', memberType: 'Property', type: { defaultValue } }],
+            }],
+        });
+        const changes = await compareFiles({
+            oldFile: file('old-API-Dump.json', dump()),
+            newFile: file('new-API-Dump.json', dump()),
+            oldFullFile: file('old-Full-API-Dump.json', dump('full-old')),
+            newFullFile: file('new-Full-API-Dump.json', dump('full-new')),
+            oldV2File: file('old-API-Dump-2.json', v2('v2-old')),
+            newV2File: file('new-API-Dump-2.json', v2('v2-new')),
+        });
+
+        expect(changes).toHaveLength(1);
+        expect(diffText(changes[0])).toContain('"v2-old"');
+        expect(diffText(changes[0])).toContain('"v2-new"');
+        expect(diffText(changes[0])).not.toContain('full-');
     });
 
     it('uses separate full dumps for defaults without adding their private properties to the diff', async () => {

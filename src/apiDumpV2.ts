@@ -19,7 +19,7 @@ function maybeObject(value: unknown): Record<string, unknown> | null {
 }
 
 // The v2 schema adds class security, simulation access and property defaults, but is missing other data v1 has.
-// It only fills those fields in, and is read leniently so a malformed entry can't break the v1 dump.
+// Valid v2 defaults take precedence; malformed or unavailable entries leave the v1 data intact.
 export function enrichDatabase(database: Database, value: unknown): void {
     const classes = maybeObject(value)?.classes;
 
@@ -56,8 +56,12 @@ export function enrichDatabase(database: Database, value: unknown): void {
             const defaultValue = maybeObject(rawMember?.type)?.defaultValue;
 
             if (member?.DescriptorType === "Property" && rawMember?.memberType === "Property"
-                && member.Default === null && typeof defaultValue === "string")
-                member.Default = propertyDefault(defaultValue);
+                && typeof defaultValue === "string") {
+                const value = propertyDefault(defaultValue);
+
+                if (value !== null)
+                    member.Default = value;
+            }
         }
     }
 }
