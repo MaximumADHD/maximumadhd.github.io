@@ -324,7 +324,7 @@ function parameters(value: unknown, path: string): Parameter[] {
             optional(type);
 
         return {
-            Name: name(raw.Name, `${p}.Name`),
+            Name: string(raw.Name, `${p}.Name`), // Unnamed parameters are valid in API dumps.
             Type: type,
             Default: def
         };
