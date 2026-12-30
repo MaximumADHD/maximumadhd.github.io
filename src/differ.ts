@@ -20,7 +20,6 @@ import {
     propertyDefaultValue,
     securityText,
     serializationText,
-    simulationAccessText,
     tagsText,
     valueText,
 } from "./format";
