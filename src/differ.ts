@@ -426,15 +426,15 @@ export function compareDatabases(oldInput: Database, newInput: Database): Diff[]
                 );
             } else if ("Parameters" in oldMember && "Parameters" in newMember) {
                 changed(
-                    newMember, "security",
-                    secValue(oldMember.Security),
-                    secValue(newMember.Security),
+                    newMember, "arguments",
+                    { Type: "Parameters", Value: oldMember.Parameters },
+                    { Type: "Parameters", Value: newMember.Parameters },
                 );
 
                 changed(
-                    newMember, "parameters",
-                    { Type: "Parameters", Value: oldMember.Parameters },
-                    { Type: "Parameters", Value: newMember.Parameters },
+                    newMember, "security",
+                    secValue(oldMember.Security),
+                    secValue(newMember.Security),
                 );
 
                 if ("ReturnType" in oldMember && "ReturnType" in newMember) {
