@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { BuildHistoryEntry, BuildRecord } from '../buildArchives';
 import type { Database } from '../apiDumpV1';
 import type { Diff } from '../differ';
 
 import { compareBuilds, formatBuildDate, parseBuild } from '../archiveJobs';
+import { clearUrlVersion, dumpHref, selectUrlVersion, urlVersion } from '../urlState';
 import { DiffView } from './DiffView';
 import { DumpView } from './DumpView';
 
@@ -24,6 +25,15 @@ interface BuildEntryProps {
 
 export function BuildEntry({ build, previous, bridge }: BuildEntryProps): ReactNode {
     const [state, setState] = useState<EntryState>({ status: 'idle' });
+    const details = useRef<HTMLDetailsElement>(null);
+
+    // Open the build named by the URL. Opening it fires onToggle, which loads it.
+    useEffect(() => {
+        if (details.current && urlVersion() === build.Version) {
+            details.current.open = true;
+            details.current.scrollIntoView?.();
+        }
+    }, [build.Version]);
 
     function load() {
         if (state.status !== 'idle' && state.status !== 'error')
@@ -74,9 +84,13 @@ export function BuildEntry({ build, previous, bridge }: BuildEntryProps): ReactN
 
     return <details
         className="build-entry"
+        ref={details}
         onToggle={event => {
             if (event.currentTarget.open) {
+                selectUrlVersion(build.Version);
                 load();
+            } else {
+                clearUrlVersion(build.Version);
             }
         }}
     >
@@ -93,7 +107,7 @@ export function BuildEntry({ build, previous, bridge }: BuildEntryProps): ReactN
 
                 <div><span className="build-label">Uploaded:</span> {formatBuildDate(build) ?? <i>Date not available</i>}</div>
                 <div className="build-label">GUID: <i>{build.GUID}</i></div>
-                <div><a href={`?dump=${encodeURIComponent(build.GUID)}`}>View Full API Dump</a></div>
+                <div><a href={dumpHref(build.GUID, build.Version)} onClick={() => selectUrlVersion(build.Version)}>View Full API Dump</a></div>
             </div>
         </summary>
 

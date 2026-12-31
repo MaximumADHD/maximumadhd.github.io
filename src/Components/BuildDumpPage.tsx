@@ -5,6 +5,7 @@ import type { Database } from '../apiDumpV1';
 import { formatBuildDate, parseBuild } from '../archiveJobs';
 import { DumpView } from './DumpView';
 import { BusySpinner } from './BusySpinner';
+import { archiveHref } from '../urlState';
 
 interface BuildDumpPageProps {
     // A build GUID, or "latest" for the newest build.
@@ -51,7 +52,7 @@ export function BuildDumpPage({ guid, promiseBuilds }: BuildDumpPageProps): Reac
     }, [guid, promiseBuilds]);
 
     return <main>
-        <p><a href="?">← Back to the archive</a></p>
+        <p><a href={archiveHref()}>← Back to the archive</a></p>
         <h1>{build ? `API Dump for ${build.Version}` : 'API Dump'}</h1>
 
         <div className="build-details">

@@ -3,6 +3,7 @@ import { fetchBuildHistory } from '../buildArchives';
 import type { BuildHistoryEntry } from '../buildArchives';
 import { BuildEntry } from './BuildEntry';
 import { BuildDumpPage } from './BuildDumpPage';
+import { clearUrlVersion, setUrlYear, urlYear } from '../urlState';
 import '../app.css';
 
 // Oldest build we currently have archived.
@@ -14,7 +15,15 @@ export default function App() {
     const promiseBuilds = useMemo(() => fetchBuildHistory(), []);
 
     const [history, setHistory] = useState<BuildHistoryEntry[]>([]);
-    const [year, setYear] = useState(currentYear);
+    const [year, setYear] = useState(() => {
+        const linked = urlYear();
+        return linked && linked >= MIN_YEAR && linked <= currentYear ? linked : currentYear;
+    });
+
+    useEffect(() => {
+        if (!dumpGuid)
+            setUrlYear(year);
+    }, [year, dumpGuid]);
 
     useEffect(() => {
         let cancelled = false;
@@ -62,6 +71,7 @@ export default function App() {
                 <select value={year} onChange={e => {
                     let newYear = Number(e.target.value)
                     setYear(newYear)
+                    clearUrlVersion()
                 }}>
                     {Array.from({ length: currentYear - MIN_YEAR + 1 }, (_, i) => currentYear - i).map(y => (
                         <option key={y} value={y}>{y}</option>

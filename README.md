@@ -16,6 +16,9 @@ A website for browsing the history of Roblox's engine API, live at
 Everything runs in the browser. New Roblox builds show up on their own, without
 the site needing to be rebuilt or redeployed.
 
+The address bar tracks the year you're viewing and the build you last opened,
+such as `?year=2015#VERSION_NUMBER`, so you can bookmark or share that spot.
+
 Use [`?dump=latest`](https://maximumadhd.github.io/?dump=latest) for a permanent
 link to the newest available build's API dump.
 
