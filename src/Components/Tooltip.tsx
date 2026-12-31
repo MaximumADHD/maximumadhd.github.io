@@ -37,7 +37,7 @@ const securityDescriptions: Record<string, string> = {
     RobloxScript: 'This API is restricted to privileged frontend Luau code authored by Roblox.',
     RobloxEngine: 'This API is restricted to privileged backend Luau code authored by Roblox.',
     NotAccessible: 'This API is not accessible to scripts in any capacity.',
-    security1: 'Temporary misnamed security level, used for historical purposes.',
+    security1: 'Temporarily misnamed variant of the `Plugin` security level, used for historical purposes.',
 };
 
 const threadDescriptions: Record<string, string> = {

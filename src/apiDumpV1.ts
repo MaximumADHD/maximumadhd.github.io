@@ -27,11 +27,12 @@ export const SECURITY_LEVELS = [
     "None",
     "PluginSecurity",
     "LocalUserSecurity",
-    "WritePlayerSecurity",
+    "WritePlayerSecurity", // LEGACY
     "RobloxPlaceSecurity", // LEGACY
     "RobloxScriptSecurity",
     "RobloxSecurity",
     "NotAccessibleSecurity",
+    "security1" // LEGACY
 ] as const;
 
 export const THREAD_SAFETY = [
@@ -283,6 +284,11 @@ function optional(type: LuauType): LuauType {
     return type;
 }
 
+// security1 is a misnamed PluginSecurity, so it ranks the same despite its place in the list.
+function securityLevel(sec: SecurityType): number {
+    return SECURITY_LEVELS.indexOf(sec === "security1" ? "PluginSecurity" : sec);
+}
+
 function security(value: unknown, path: string): SecurityType {
     if (value === undefined)
         return "None";
@@ -483,9 +489,9 @@ export function parseDatabase(value: unknown): Database {
 
         for (const m of members) {
             const levels = m.DescriptorType === "Property" ? [
-                SECURITY_LEVELS.indexOf(m.Security.Read),
-                SECURITY_LEVELS.indexOf(m.Security.Write),
-            ] : [ SECURITY_LEVELS.indexOf(m.Security) ];
+                securityLevel(m.Security.Read),
+                securityLevel(m.Security.Write),
+            ] : [ securityLevel(m.Security) ];
             
             if (levels.every((level) => level >= 4)) {
                 const level = Math.max(...levels);
@@ -648,7 +654,7 @@ export function isHidden(desc: Descriptor): boolean {
 
     if (desc.DescriptorType === "Class") {
         return (
-            SECURITY_LEVELS.indexOf(desc.Security) >= 4 ||
+            securityLevel(desc.Security) >= 4 ||
             desc.Members.length > 0 && desc.Members.every(isHidden)
         );
     }
@@ -657,13 +663,13 @@ export function isHidden(desc: Descriptor): boolean {
         return false;
 
     // Members of a high security class are just as inaccessible, even when their own security is lower.
-    if (SECURITY_LEVELS.indexOf(desc.Parent.Security) >= 4)
+    if (securityLevel(desc.Parent.Security) >= 4)
         return true;
 
     const secured = desc.DescriptorType === "Property" 
         ? [ desc.Security.Read, desc.Security.Write ]
-            .every(sec => SECURITY_LEVELS.indexOf(sec) >= 4)
-        : SECURITY_LEVELS.indexOf(desc.Security) >= 4;
+            .every(sec => securityLevel(sec) >= 4)
+        : securityLevel(desc.Security) >= 4;
 
     const capabilities = [
         ...desc.Capabilities.Read,
