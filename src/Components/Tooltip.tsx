@@ -16,14 +16,15 @@ export const tagDescriptions: Record<string, string> = {
     ReadOnly: 'This property can only be read by scripts. Attempting to write to it will result in an error.',
     NotReplicated: 'This API does not directly cross the network boundary. It may derive from another source which does, but it is otherwise local to the observing session.',
     NotCreatable: 'This object cannot be created using `Instance.new`',
-    Service: 'This class can be obtained as a singleton by calling the `game:GetService(className: string)` function.\n\n(**Note**: A few specific services are provided under `settings()` and `UserSettings()` instead!)',
+    Service: 'This class can be obtained as a singleton by calling the `game:GetService(className: string)` function.\n\n(**Note**: A few specific services are provided under `settings()` and `UserSettings()` instead of `game`!)',
     Deprecated: 'This API is deprecated. Prefer a supported alternative when available.',
     Preliminary: 'This API is not production ready yet and may be subject to change.',
     Hidden: 'This property is not displayed in the property window or object browser.',
-    NotScriptable: 'This API is not accessible from scripts.',
+    NotScriptable: 'This property is not accessible from Luau in any capacity.',
     NotBrowsable: 'This API will not be shown in the object browser, or in enum dropdowns.',
     Yields: 'Calling this function will temporarily yield the running thread until a response is received.',
-    CustomLuaState: 'Internally, this function\'s C++ implementation bypasses reflection and hooks into the `lua_State` C-struct directly. It may not directly follow the described argument(s) and return type(s) of the API signature.',
+    NoYield: 'This callback is not allowed to yield the running thread. It must return immediately.',
+    CustomLuaState: 'For performance reasons, this function\'s backend C++ implementation bypasses reflection and hooks into the `lua_State` C-struct directly. It may not directly follow the described argument(s) and return type(s) of the API signature.',
     Duplicate: 'This API directly shadows another API (which is a rule violation in Roblox\'s API design). This is a historical artifact and does not appear in modern builds.',
     CanYield: 'This API *can* yield the running thread temporarily until a response is received, but it may also resume immediately if a response is already available.',
 };
@@ -32,9 +33,11 @@ const securityDescriptions: Record<string, string> = {
     None: 'No security-level restriction is specified. Other restrictions, such as capabilities and tags may still apply.',
     Plugin: 'This API is restricted to plugins, or the command bar in Roblox Studio.',
     LocalUser: 'This API can only be used from the command bar in Roblox Studio.',
+    WritePlayer: 'This API is restricted to contexts that can write to sensitive player data. Usually not API-facing, this is mainly used to block renaming `Player` instances.',
     RobloxScript: 'This API is restricted to privileged frontend Luau code authored by Roblox.',
     RobloxEngine: 'This API is restricted to privileged backend Luau code authored by Roblox.',
     NotAccessible: 'This API is not accessible to scripts in any capacity.',
+    security1: 'Temporary misnamed security level, used for historical purposes.',
 };
 
 const threadDescriptions: Record<string, string> = {
