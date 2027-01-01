@@ -81,10 +81,12 @@ export default function App() {
         </header>
 
         <hr/>
-        
-        {builds.map(({ build, previous, bridge }) => (<Fragment key={build.GUID}>
-            <BuildEntry build={build} previous={previous} bridge={bridge} />
-            <hr/>
-        </Fragment>))}
+
+        {builds.length === 0 ? <h2>Happy new year! No builds have been uploaded yet, select a previous year to view recent builds.</h2> : builds.map(({ build, previous, bridge }) => (
+            <Fragment key={build.GUID}>
+                <BuildEntry build={build} previous={previous} bridge={bridge} />
+                <hr/>
+            </Fragment>
+        ))}
     </main>
 }
